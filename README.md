@@ -7,10 +7,18 @@ The tip (hotspot) of the cursor is always locked 1:1 to the real cursor position
 | | |
 |---|---|
 | **Mod ID** | `animated-dynamic-cursor` |
-| **Version** | 1.6.2 |
+| **Version** | 1.6.3 |
 | **Author** | [Deepma1ya](https://github.com/Deepma1ya) |
 | **Target** | `explorer.exe` (Windows 10 / 11) |
 | **Source** | [`Animated Dynamic Cursor.cpp`](Animated%20Dynamic%20Cursor.cpp) |
+
+## Demo
+
+![Animated Dynamic Cursor in Notepad](assets/demo.gif)
+
+The full clip is in [`assets/demo.mp4`](assets/demo.mp4) (22 s). The GIF is the whole clip: the arrow glides across the desktop with its pendulum trail, opens `hello.txt`, and types — the I-beam squash-stretches while moving and settles back to rest.
+
+The recording is a raw screen capture, not a render — the cursor you see is the real one, captured by the mod and redrawn by it. The desktop wallpaper is black, so the cursor body is the only lit thing on screen.
 
 ## Features
 
@@ -19,7 +27,7 @@ The tip (hotspot) of the cursor is always locked 1:1 to the real cursor position
 - **Floaty stretchy morphs** — changing cursor shapes (normal → I-beam, hand, resize) triggers an elastic squash-and-stretch pop with a gentle buoyant float. Intensity, float height, and speed are all adjustable.
 - **Motion blur** — optional directional and rotational blur streaks behind fast flicks, edge rebounds, and wheel spins, while keeping the cursor tip readable.
 - **Screen edge bump & squash** — hitting a monitor edge physically bounces the cursor inward with a springy wall bonk and squash; dragging along an edge tilts it. Works across multi-monitor layouts.
-- **Special cursor personalities** — resize arrows stretch like an elastic accordion, link hands poke and pop, busy rings spin like a fidget spinner, crosshairs focus when held, and forbidden cursors shake "no" on click.
+- **Special cursor personalities** — resize arrows stretch like an elastic accordion, link hands poke and pop, busy rings optionally spin like a fidget spinner, crosshairs focus when held, and forbidden cursors shake "no" on click.
 - **Click recoil & scroll nudge** — left / right / middle clicks squash and kick the cursor; the scroll wheel gives any cursor a playful rotational nudge and spin around the hotspot, backed by both a self-healing mouse hook and Raw Input.
 - **Squash and stretch** — fast flicks stretch the cursor along the direction of movement.
 - **Fullscreen aware** — the overlay hides and the native cursor returns while a fullscreen game, video, or presentation is active.
@@ -63,7 +71,8 @@ To update later, paste the new source into the same mod and recompile — settin
 | Motion blur intensity (%) | `100` | Length and strength of the motion blur trail (`0`–`300`). |
 | Target FPS (`0` = match display refresh) | `0` | `0` syncs to the display refresh rate through DWM. Otherwise a fixed rate from 30 to 360. |
 | Pause in fullscreen apps and games | `on` | Hides the overlay and shows the native cursor while a fullscreen game, video, or presentation is active. |
-| Special cursor animations | `on` | Unique animations for resize arrows, hand pointers, busy spinners, crosshairs, forbidden cursors, and cursor switches. |
+| Special cursor animations | `on` | Unique animations for resize arrows, hand pointers, crosshairs, forbidden cursors, and cursor switches. |
+| Busy cursor spin effect | `off` | Nudges and spins the cursor like a fidget spinner when Windows is busy (Wait / AppStarting). Off by default. |
 | Cursor switch pop & stretch intensity (%) | `50` | Strength of the floaty, stretchy pop when the cursor changes shape (`0`–`300`). `0` disables it. |
 | Cursor switch float height (%) | `100` | How much the cursor floats upward when switching shapes (`0`–`300`). `0` keeps it flat. |
 | Cursor switch animation speed (%) | `100` | How fast the switch animation plays (`30`–`250`). Lower is slower and floatier, higher is snappier. |
@@ -99,8 +108,17 @@ A watchdog covers the failure modes: if the overlay stops presenting, the cursor
 ```
 Animated Dynamic Cursor.cpp   # the entire mod (Windhawk header, settings, readme, code)
 README.md                     # this file
+LICENSE                       # MIT
+assets/demo.gif               # catalog demo (trimmed)
+assets/demo.mp4               # full demo clip
 ```
+
+## Credits
+
+Written by [Deepma1ya](https://github.com/Deepma1ya), with AI assistance from
+Claude (Anthropic), Gemini (Google) and DeepSeek. The same disclosure is filled
+in on the Windhawk catalog pull request.
 
 ## License
 
-No license has been declared for this project yet — all rights reserved by the author. Open an issue if you would like to use it under a specific license.
+MIT — see [LICENSE](LICENSE).

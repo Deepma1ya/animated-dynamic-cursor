@@ -4,6 +4,8 @@
 // @description     Replaces the static mouse cursor with a physically simulated, animated cursor that swings, wobbles, squashes, and bounces around its hotspot.
 // @version         1.6.3
 // @author          Deepma1ya
+// @github          https://github.com/Deepma1ya
+// @license         MIT
 // @include         explorer.exe
 // @compilerOptions -ldwmapi -lwinmm -lgdi32 -luser32
 // ==/WindhawkMod==
@@ -11,6 +13,8 @@
 // ==WindhawkModReadme==
 /*
 # Animated Dynamic Cursor
+
+![Animated Dynamic Cursor in Notepad](https://raw.githubusercontent.com/Deepma1ya/animated-dynamic-cursor/main/assets/demo.gif)
 
 Turns the Windows mouse pointer into a responsive physics toy while keeping it
 100% accurate for clicking, dragging and precision work.

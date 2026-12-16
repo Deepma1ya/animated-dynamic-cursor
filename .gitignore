@@ -24,3 +24,6 @@ bin/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Raw screen recording (23 MB); the trimmed assets/ copies are the published demo
+example.mp4
