@@ -2,7 +2,7 @@
 // @id              animated-dynamic-cursor
 // @name            Animated Dynamic Cursor
 // @description     Replaces the static mouse cursor with a physically simulated, animated cursor that swings, wobbles, squashes, and bounces around its hotspot.
-// @version         1.6.2
+// @version         1.6.3
 // @author          Deepma1ya
 // @include         explorer.exe
 // @compilerOptions -ldwmapi -lwinmm -lgdi32 -luser32
@@ -10,7 +10,7 @@
 
 // ==WindhawkModReadme==
 /*
-# Physics Cursor
+# Animated Dynamic Cursor
 
 Turns the Windows mouse pointer into a responsive physics toy while keeping it
 100% accurate for clicking, dragging and precision work.
@@ -35,8 +35,8 @@ Turns the Windows mouse pointer into a responsive physics toy while keeping it
   cursor inward with a springy wall bonk and squash; dragging along an edge
   tilts it. Works on multi-monitor layouts.
 * **Special cursor personalities** - resize arrows stretch like an elastic
-  accordion, link hands poke and pop, busy rings spin like a fidget spinner,
-  crosshairs focus when held, and forbidden cursors shake "no" on click.
+  accordion, link hands poke and pop, busy rings optionally spin like a fidget
+  spinner, crosshairs focus when held, and forbidden cursors shake "no" on click.
 * **Click recoil & scroll nudge** - left / right / middle clicks squash and kick
   the cursor; the scroll wheel gives any cursor a playful rotational nudge and
   spin around the hotspot backed by both a self-healing mouse hook and Raw Input.
@@ -97,7 +97,10 @@ Turns the Windows mouse pointer into a responsive physics toy while keeping it
   $description: Hide the overlay and show the native cursor while a fullscreen game, video or presentation is active.
 - specialCursorEffects: true
   $name: Special cursor animations
-  $description: Adds unique animations for resize arrows, hand pointers, busy spinners, crosshairs, forbidden cursors, and cursor switches.
+  $description: Adds unique animations for resize arrows, hand pointers, crosshairs, forbidden cursors, and cursor switches.
+- busyCursorSpin: false
+  $name: Busy cursor spin effect
+  $description: Nudges and spins the cursor like a fidget spinner when Windows is busy (Wait / AppStarting). Off by default.
 - cursorSwitchIntensity: 50
   $name: Cursor switch pop & stretch intensity (%)
   $description: Strength of the floaty, stretchy pop animation when the cursor changes shape (0 to 300). 0 disables it, 50 is the default.
@@ -310,6 +313,7 @@ struct Settings {
     int targetFps = 0;
     bool disableInFullscreen = true;
     bool specialCursorEffects = true;
+    bool busyCursorSpin = false;
     float cursorSwitchIntensity = 0.5f;
     float cursorSwitchFloat = 1.0f;
     float cursorSwitchSpeed = 1.0f;
@@ -343,6 +347,7 @@ static void LoadSettings(Settings& s) {
     s.targetFps = fps;
     s.disableInFullscreen = Wh_GetIntSetting(L"disableInFullscreen") != 0;
     s.specialCursorEffects = Wh_GetIntSetting(L"specialCursorEffects") != 0;
+    s.busyCursorSpin = Wh_GetIntSetting(L"busyCursorSpin") != 0;
     s.cursorSwitchIntensity = ReadInt(L"cursorSwitchIntensity", 0, 300) / 100.0f;
     s.cursorSwitchFloat = ReadInt(L"cursorSwitchFloat", 0, 300) / 100.0f;
     s.cursorSwitchSpeed = ReadInt(L"cursorSwitchSpeed", 30, 250) / 100.0f;
@@ -2210,6 +2215,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const float swSpd = m_S.cursorSwitchSpeed;
 
     // ---- track cursor switch rate over the last 1 second ----
+    const CursorKind prevKind = ClassifyCursor(m_curHandle);
     const bool cursorChanged = (ci.hCursor != m_curHandle || img != m_curImg || img->version != m_curVersion);
     const bool handleSwitched = (m_curHandle != nullptr && ci.hCursor != m_curHandle);
     if (handleSwitched) {
@@ -2241,8 +2247,11 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
 
         const float effSwInt = swInt * subtleKeep;
         const float effSwFloat = swFloat * subtleKeep;
+        const bool suppressBusySwitch =
+            !m_S.busyCursorSpin &&
+            (kind == CursorKind::Wait || (prevKind == CursorKind::Wait && kind == CursorKind::Normal));
 
-        if (handleSwitched && !m_rapidSwitch && special && effSwInt > 0.001f) {
+        if (handleSwitched && !suppressBusySwitch && !m_rapidSwitch && special && effSwInt > 0.001f) {
             const float jitterScale = (nowMs - m_lastSwitchMs < 45) ? 0.42f : 1.0f;
             m_lastSwitchMs = nowMs;
 
@@ -2439,7 +2448,8 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                         const float rawNotches = (float)ev.delta / 120.0f;
                         const float shaped = (rawNotches >= 0.0f ? 1.0f : -1.0f) *
                                              powf(ClampF(fabsf(rawNotches), 0.05f, 4.0f), 0.72f);
-                        const float wheelMult = (special && kind == CursorKind::Wait) ? 2.4f : 1.0f;
+                        const float wheelMult =
+                            (special && m_S.busyCursorSpin && kind == CursorKind::Wait) ? 2.4f : 1.0f;
                         // Rotate and stretch around the hotspot without shifting the anchor point.
                         m_scrollSpin = true;
                         m_lastScrollMs = nowMs;
@@ -2498,9 +2508,11 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     if (special && live > 0.01f) {
         switch (kind) {
             case CursorKind::Wait:
-                stiffMult = 0.25f;
-                dampMult = 0.35f;
-                torqueMult = 1.65f;
+                if (m_S.busyCursorSpin) {
+                    stiffMult = 0.25f;
+                    dampMult = 0.35f;
+                    torqueMult = 1.65f;
+                }
                 break;
             case CursorKind::IBeam:
                 stiffMult = 1.15f;
@@ -2569,7 +2581,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
             specUniformScale += 0.16f * m_holdBlend * live;
         } else if (kind == CursorKind::Cross) {
             specUniformScale -= 0.14f * m_holdBlend * live;
-        } else if (kind == CursorKind::Wait) {
+        } else if (kind == CursorKind::Wait && m_S.busyCursorSpin) {
             m_waitPhase += dt * 5.2f;
             if (m_waitPhase > 2.0f * kPi) m_waitPhase -= 2.0f * kPi;
             specUniformScale += 0.06f * sinf(m_waitPhase) * live;
@@ -2783,7 +2795,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         visualOffset.x += sinf(m_shakePhase) * m_shakeAmp;
     }
 
-    const bool waitPulseActive = (special && kind == CursorKind::Wait && live > 0.01f);
+    const bool waitPulseActive = (special && m_S.busyCursorSpin && kind == CursorKind::Wait && live > 0.01f);
     const bool blurNeedsUpdate = blurActive || m_wasBlurred;
     const bool moving = m_theta != 0.0f || m_omega != 0.0f || m_clickX != 0.0f || m_clickV != 0.0f ||
                         m_wallX != 0.0f || m_wallV != 0.0f || stretchE > 0.0005f ||
