@@ -1,6 +1,4 @@
-* text=auto
-*.cpp text eol=crlf
-*.h text eol=crlf
-*.md text eol=lf
-.gitignore text eol=lf
-.gitattributes text eol=lf
+# Store every file exactly as it is on disk. This is a Windows-only, single-file
+# Windhawk mod: byte-faithful storage means the raw download is identical to the
+# source the author compiles.
+* -text
