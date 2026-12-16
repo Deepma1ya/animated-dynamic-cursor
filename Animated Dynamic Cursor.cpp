@@ -55,6 +55,13 @@ Turns the Windows mouse pointer into a responsive physics toy while keeping it
   never vanishes.
 * **No cursor after an unexpected crash** - disable and re-enable the mod, or
   restart `explorer.exe`. The native cursor is always restored on unload/exit.
+
+## Credits
+
+The demo recording uses the [Windows 11 Tail Cursor Concept](https://www.deviantart.com/jepricreations/art/Windows-11-Tail-Cursor-Concept-Free-962242647)
+by [jepriCreations](https://www.deviantart.com/jepricreations) (CC BY-NC-ND 3.0).
+The cursor art is not bundled with the mod - the mod mirrors whatever cursor Windows
+is currently showing, so it works with any cursor set.
 */
 // ==/WindhawkModReadme==
 

@@ -119,6 +119,13 @@ Written by [Deepma1ya](https://github.com/Deepma1ya), with AI assistance from
 Claude (Anthropic), Gemini (Google) and DeepSeek. The same disclosure is filled
 in on the Windhawk catalog pull request.
 
+The demo recording uses the [Windows 11 Tail Cursor
+Concept](https://www.deviantart.com/jepricreations/art/Windows-11-Tail-Cursor-Concept-Free-962242647)
+by [jepriCreations](https://www.deviantart.com/jepricreations), licensed
+[CC BY-NC-ND 3.0](https://creativecommons.org/licenses/by-nc-nd/3.0/). The
+cursor art is not bundled with the mod — the mod mirrors whatever cursor Windows
+is currently showing, so it works with any cursor set.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
