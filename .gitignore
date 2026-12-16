@@ -1,0 +1,26 @@
+# Build output
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.exe
+*.dll
+*.log
+build/
+out/
+bin/
+
+# IDE / editor
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
