@@ -1,13 +1,14 @@
 // ==WindhawkMod==
 // @id              animated-dynamic-cursor
 // @name            Animated Dynamic Cursor
-// @description     Replaces the static mouse cursor with a physically simulated, animated cursor that swings, wobbles, squashes, and bounces around its hotspot.
-// @version         1.6.3
+// @description     Replaces the static mouse cursor with a physically simulated, animated cursor that swings, wobbles, squashes, bounces, shakes-to-find and cross-fades around its hotspot.
+// @version         1.9.1
 // @author          Deepma1ya
 // @github          https://github.com/Deepma1ya
 // @license         MIT
+// @include         windhawk.exe
 // @include         explorer.exe
-// @compilerOptions -ldwmapi -lwinmm -lgdi32 -luser32
+// @compilerOptions -ldwmapi -lgdi32 -luser32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -46,6 +47,37 @@ Turns the Windows mouse pointer into a responsive physics toy while keeping it
   spin around the hotspot backed by both a self-healing mouse hook and Raw Input.
 * **Squash and stretch** - fast flicks stretch the cursor along the movement
   direction.
+* **Flicker-free with apps that swap cursors** - the mirrored cursor is
+  identified by its pixels, not its handle, and debounced. Apps such as
+  Paint that re-create or briefly flip the cursor while you draw no longer make
+  it flicker, and brief hidden / blank / covered moments never flash the native
+  cursor.
+* **Shake to find** (off by default) - wiggle the mouse quickly back and forth and the cursor
+  springs up to a big size so you can spot it, then eases back down. The hotspot
+  never moves, and the gesture is ignored while any mouse button is held.
+* **Jelly stop** - stopping abruptly after a fast flick makes the cursor squash
+  along its direction of travel and wobble back like jelly.
+* **Press depth & double-click pulse** - the cursor sinks slightly while a button
+  is held and springs back on release; a quick second click adds an extra punch.
+* **Smooth shape transitions** - changing cursor shapes cross-fades the old
+  picture into the new one instead of swapping instantly.
+* **Appear animation** - when the cursor comes back after being hidden (for
+  example while typing) or when the mod starts, it pops in with a soft fade and a
+  small bounce.
+* **Low-power idle** - while the cursor is perfectly still the render loop
+  blocks on an event and wakes instantly on any mouse input. A slow timeout
+  (about 7 checks per second) only catches cursor shape changes that happen
+  without movement.
+
+## How it works
+
+The mod runs as a Windhawk *tool mod* in its own `windhawk.exe` process: the
+input hooks, Raw Input, Magnification API and the physics / drawing loop all live
+there, so nothing here can hang or crash `explorer.exe`. The only thing that needs
+`explorer.exe` is creating a window in the UIAccess band (above Start, Search and
+the notification center), so inside `explorer.exe` the mod just creates that
+window and pumps its messages. The tool process draws into it. If that window
+does not exist, the tool process falls back to its own topmost window.
 
 ## Troubleshooting
 
@@ -53,8 +85,14 @@ Turns the Windows mouse pointer into a responsive physics toy while keeping it
   higher-privilege opaque window sits above the overlay band, the mod
   automatically restores the native cursor while hovering over it so your cursor
   never vanishes.
-* **No cursor after an unexpected crash** - disable and re-enable the mod, or
-  restart `explorer.exe`. The native cursor is always restored on unload/exit.
+* **Animation stops after the mod's process was ended** - the mod runs in its own
+  `windhawk.exe -tool-mod` process. If that process is crashed or ended from Task
+  Manager, Windows gives you the normal pointer back, but nothing restarts the
+  animation. Disable and re-enable the mod in Windhawk to start it again.
+* **Other cursor mods** - this mod includes its own motion blur and shake-to-find.
+  Do not run it together with Cursor Motion Blur, Pointer Afterimage Motion Blur,
+  Shake to Find Cursor or the macOS magnifying cursor mod: two mods hiding the
+  native pointer and drawing their own will fight each other.
 
 ## Credits
 
@@ -67,16 +105,19 @@ is currently showing, so it works with any cursor set.
 
 // ==WindhawkModSettings==
 /*
+- shakeToFind: false
+  $name: Shake to find
+  $description: Quickly wiggling the mouse back and forth temporarily enlarges the cursor so it is easy to spot. The hotspot never moves.
 - physicsStrength: 100
   $name: Physics strength (%)
   $description: How strongly mouse movement and acceleration swing the cursor body. 100 is the default, 0 disables swinging.
 - inertia: 400
   $name: Inertia / mass (%)
   $description: Moment of inertia of the cursor body. Higher values feel heavier and lazier, lower values feel snappier.
-- springStiffness: 120
+- springStiffness: 150
   $name: Spring stiffness (%)
   $description: How fast the cursor snaps back upright.
-- damping: 16
+- damping: 55
   $name: Damping (%)
   $description: Damping ratio in percent. 10 is very bouncy, 100 is critically damped (smooth, no wobble).
 - maxAngleDegrees: 180
@@ -91,7 +132,7 @@ is currently showing, so it works with any cursor set.
 - squashStretchAmount: 100
   $name: Squash and stretch amount (%)
   $description: Velocity based stretching along the movement direction. 0 disables it.
-- scrollNudge: 200
+- scrollNudge: 150
   $name: Scroll wheel nudge (%)
   $description: Strength of the wobble when the mouse wheel is turned. 0 disables it.
 - motionBlur: true
@@ -121,24 +162,46 @@ is currently showing, so it works with any cursor set.
 - cursorSwitchSpeed: 100
   $name: Cursor switch animation speed (%)
   $description: How fast the cursor switch animation plays (30 to 250). Lower values are slower and floatier, higher values are snappier.
+- shapeCrossfade: true
+  $name: Smooth shape transitions
+  $description: Cross-fades the old cursor picture into the new one when the shape changes instead of swapping instantly.
+- appearAnimation: true
+  $name: Appear animation
+  $description: The cursor pops in with a soft fade and a small bounce when it comes back after being hidden (for example while typing) and when the mod starts.
+- pressDepth: 100
+  $name: Press depth (%)
+  $description: How much the cursor sinks while a mouse button is held, springing back on release. 0 disables it.
+- stopJelly: 100
+  $name: Jelly stop (%)
+  $description: Elastic squash-and-wobble when you stop the cursor abruptly after a fast flick (0 to 300). 0 disables it.
+- shakeToFindSize: 250
+  $name: Shake to find size (%)
+  $description: How large the cursor grows while shaking (150 to 400). Very large cursors are limited automatically to fit the overlay.
 - subtleModeForTextCursor: false
   $name: Subtle mode for text and resize cursors
   $description: Reduces physics and animations on I-beam and resize cursors so text selection and window resizing feel calm.
 - subtleModeReduction: 90
   $name: Subtle mode animation reduction (%)
   $description: How much to reduce animations on text and resize cursors when subtle mode is enabled (0 to 100). 90 reduces animation by 90%, 100 stops it completely.
+- cursorStabilizer: true
+  $name: Stabilize flickering cursors
+  $description: Ignores cursor changes shorter than a couple of frames (apps like Paint swap cursors rapidly while drawing) and keeps the overlay steady through brief hidden, blank or covered moments instead of flashing the native cursor. Turn off to follow every change instantly.
+- idleSaver: true
+  $name: Low-power idle mode
+  $description: While the cursor is perfectly still the render loop sleeps until mouse input arrives (with a slow timeout to catch shape changes). Any mouse movement, click or scroll wakes it instantly.
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <dwmapi.h>
-#include <mmsystem.h>
+#include <shellapi.h>
 
 #include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <cwchar>
+#include <memory>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -191,6 +254,8 @@ is currently showing, so it works with any cursor set.
 #define PBT_APMRESUMESUSPEND 0x0007
 #endif
 
+extern "C" IMAGE_DOS_HEADER __ImageBase;  // this mod's module
+
 namespace {
 
 // ---------------------------------------------------------------------------
@@ -215,6 +280,36 @@ constexpr int kImageMargin = 2;                 // transparent padding around cu
 constexpr uint32_t kRingSize = 256;             // must be a power of two
 constexpr int kMaxBlurTaps = 64;                // max motion blur sub-samples per frame
 constexpr int kRapidSwitchThreshold = 5;        // switches/sec threshold to suppress switch pop
+constexpr ULONGLONG kFadeMs = 110;              // shape cross-fade duration
+constexpr ULONGLONG kAppearMs = 130;            // appear fade-in duration
+constexpr ULONGLONG kAppearMinHiddenMs = 400;   // cursor must have been hidden this long to re-trigger "appear"
+constexpr float kShakeStiffness = 230.0f;       // shake-to-find scale spring (w0^2)
+constexpr int kTurnCap = 8;                     // direction-reversal history length
+constexpr int kShakeTurns = 5;                  // reversals needed inside the window to count as a shake
+constexpr ULONGLONG kShakeWindowMs = 900;
+constexpr ULONGLONG kShakeHoldMs = 450;         // stay enlarged this long after the last reversal
+
+// Stability layer (see Engine::ResolveStable and Engine::InGrace).
+constexpr ULONGLONG kShapeDebounceMs = 24;       // a new cursor must persist this long before we follow it
+constexpr ULONGLONG kHideDebounceMs = 80;        // "no cursor" must persist this long before the native one returns
+constexpr ULONGLONG kVoteWindowMs = 160;         // window used to pick the dominant cursor when an app oscillates
+constexpr ULONGLONG kOccludeGraceMs = 60;        // keep the overlay through brief occlusion blips
+constexpr ULONGLONG kBlankGraceMs = 50;          // ... through brief blank cursors
+constexpr ULONGLONG kUnbuildableGraceMs = 120;   // ... and while a new cursor cannot be captured yet
+constexpr ULONGLONG kCustomRevalidateMs = 3000;  // cheap check that an app cursor handle still looks the same
+constexpr ULONGLONG kSystemRevalidateMs = 500;   // same check for system cursors (other mods can swap their picture)
+constexpr ULONGLONG kBandRetryMs = 10000;        // retry explorer's band window this long after it failed
+constexpr size_t kCacheByteBudget = 48u * 1024u * 1024u;
+constexpr int kHistCap = 16;                     // cursor sample history length
+constexpr ULONGLONG kIdleAfterMs = 300;          // still for this long -> low-power idle
+constexpr DWORD kIdleWaitMs = 150;               // at rest: slow timeout, only catches shape changes without movement
+constexpr DWORD kInactiveWaitMs = 100;           // overlay inactive (pointer hidden, cooldown): wake-event timeout
+constexpr DWORD kPausedWaitMs = 250;             // paused for a fullscreen app: wake-event timeout
+constexpr double kInactiveMinPeriodSec = 0.016;  // never spin faster than ~60 Hz while inactive
+
+#define OVERLAY_CLASS L"AnimatedDynamicCursorOverlay"
+#define BAND_CLASS L"AnimatedDynamicCursorBand"
+#define WM_APP_WATCH (WM_APP + 2)  // to explorer's band window: wParam = tool process id to watch
 
 enum class CursorKind : uint8_t {
     Normal = 0,
@@ -297,6 +392,51 @@ static inline Vec2 ResizeAxis(CursorKind k) {
     }
 }
 
+// Direction-reversal detector for one axis (used by shake-to-find). A "turn" is counted when the
+// cursor travels back by at least `thr` pixels after reaching an extreme, so tiny jitters never count.
+struct AxisTurn {
+    float ext = 0.0f;
+    int dir = 0;
+    bool init = false;
+};
+
+static inline bool UpdateTurn(AxisTurn& t, float p, float thr) {
+    if (!t.init) {
+        t.init = true;
+        t.ext = p;
+        t.dir = 0;
+        return false;
+    }
+    if (t.dir == 0) {
+        if (p > t.ext + thr) {
+            t.dir = 1;
+            t.ext = p;
+        } else if (p < t.ext - thr) {
+            t.dir = -1;
+            t.ext = p;
+        }
+        return false;
+    }
+    if (t.dir > 0) {
+        if (p > t.ext) {
+            t.ext = p;
+        } else if (p < t.ext - thr) {
+            t.dir = -1;
+            t.ext = p;
+            return true;
+        }
+    } else {
+        if (p < t.ext) {
+            t.ext = p;
+        } else if (p > t.ext + thr) {
+            t.dir = 1;
+            t.ext = p;
+            return true;
+        }
+    }
+    return false;
+}
+
 struct AccumPx {
     uint32_t b = 0;
     uint32_t g = 0;
@@ -311,14 +451,14 @@ struct AccumPx {
 struct Settings {
     float physicsStrength = 1.0f;
     float inertia = 4.0f;
-    float springStiffness = 1.2f;
-    float damping = 0.16f;
+    float springStiffness = 1.5f;
+    float damping = 0.55f;
     float maxAngleRad = 180.0f * kPi / 180.0f;
     bool unlimitedAngle = true;
     float edgeBounce = 0.5f;
     float clickRecoil = 1.0f;
     float squashStretch = 1.0f;
-    float scrollNudge = 2.0f;
+    float scrollNudge = 1.5f;
     bool motionBlur = true;
     float motionBlurAmount = 1.0f;
     int targetFps = 0;
@@ -330,6 +470,14 @@ struct Settings {
     float cursorSwitchSpeed = 1.0f;
     bool subtleText = false;
     float subtleReduction = 0.90f;
+    bool stabilizer = true;
+    bool idleSaver = true;
+    bool shapeFade = true;
+    bool appearAnim = true;
+    float pressDepth = 1.0f;
+    float stopJelly = 1.0f;
+    bool shakeToFind = false;
+    float shakeSize = 2.5f;
 };
 
 static int ReadInt(PCWSTR name, int lo, int hi) {
@@ -364,6 +512,14 @@ static void LoadSettings(Settings& s) {
     s.cursorSwitchSpeed = ReadInt(L"cursorSwitchSpeed", 30, 250) / 100.0f;
     s.subtleText = Wh_GetIntSetting(L"subtleModeForTextCursor") != 0;
     s.subtleReduction = ReadInt(L"subtleModeReduction", 0, 100) / 100.0f;
+    s.stabilizer = Wh_GetIntSetting(L"cursorStabilizer") != 0;
+    s.idleSaver = Wh_GetIntSetting(L"idleSaver") != 0;
+    s.shapeFade = Wh_GetIntSetting(L"shapeCrossfade") != 0;
+    s.appearAnim = Wh_GetIntSetting(L"appearAnimation") != 0;
+    s.pressDepth = ReadInt(L"pressDepth", 0, 200) / 100.0f;
+    s.stopJelly = ReadInt(L"stopJelly", 0, 300) / 100.0f;
+    s.shakeToFind = Wh_GetIntSetting(L"shakeToFind") != 0;
+    s.shakeSize = ReadInt(L"shakeToFindSize", 150, 400) / 100.0f;
 }
 
 // ---------------------------------------------------------------------------
@@ -384,8 +540,13 @@ static HHOOK g_mouseHook = nullptr;
 static std::atomic<bool> g_displayDirty{false};
 static std::atomic<bool> g_themeDirty{false};
 
-class Engine;
-static std::atomic<Engine*> g_engine{nullptr};
+static HANDLE g_wakeEvent = nullptr;              // auto-reset, wakes the render loop from idle sleep
+static std::atomic<bool> g_renderIdle{false};
+
+// Called from the input thread. Cheap no-op unless the render loop is actually sleeping.
+static inline void WakeRender() {
+    if (g_renderIdle.load(std::memory_order_relaxed) && g_wakeEvent) SetEvent(g_wakeEvent);
+}
 
 static int g_diagBudget = 120;  // render thread only
 #define DIAG(...)                        \
@@ -418,6 +579,7 @@ static void PushEvent(uint8_t type, uint8_t button, int16_t delta) {
     if (head - tail >= kRingSize) return;
     g_ring[head & (kRingSize - 1)] = {type, button, delta};
     g_ringHead.store(head + 1, std::memory_order_release);
+    WakeRender();
 }
 
 static bool PopEvent(InputEvent& e) {
@@ -516,6 +678,7 @@ static LRESULT CALLBACK MouseLLProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && lParam) {
         const MSLLHOOKSTRUCT* ms = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
         switch (wParam) {
+            case WM_MOUSEMOVE: WakeRender(); break;
             case WM_LBUTTONDOWN: EmitInputFromHook(EV_BTN_DOWN, 0, 0); break;
             case WM_LBUTTONUP:   EmitInputFromHook(EV_BTN_UP, 0, 0); break;
             case WM_RBUTTONDOWN: EmitInputFromHook(EV_BTN_DOWN, 1, 0); break;
@@ -540,6 +703,15 @@ static LRESULT CALLBACK MouseLLProc(int nCode, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(nullptr, nCode, wParam, lParam);
 }
 
+static void UnregisterRawMouseInput() {
+    RAWINPUTDEVICE rid = {};
+    rid.usUsagePage = 0x01;
+    rid.usUsage = 0x02;
+    rid.dwFlags = RIDEV_REMOVE;
+    rid.hwndTarget = nullptr;
+    RegisterRawInputDevices(&rid, 1, sizeof(rid));
+}
+
 static bool RegisterRawMouseInput(HWND hwnd) {
     RAWINPUTDEVICE rid = {};
     rid.usUsagePage = 0x01;  // HID_USAGE_PAGE_GENERIC
@@ -562,6 +734,7 @@ static LRESULT CALLBACK InputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
                     const RAWINPUT* ri = reinterpret_cast<const RAWINPUT*>(buf);
                     if (ri->header.dwType == RIM_TYPEMOUSE) {
                         const USHORT flags = ri->data.mouse.usButtonFlags;
+                        if (ri->data.mouse.lLastX != 0 || ri->data.mouse.lLastY != 0) WakeRender();
                         if (flags & RI_MOUSE_LEFT_BUTTON_DOWN)   EmitInputFromRaw(EV_BTN_DOWN, 0, 0);
                         if (flags & RI_MOUSE_LEFT_BUTTON_UP)     EmitInputFromRaw(EV_BTN_UP, 0, 0);
                         if (flags & RI_MOUSE_RIGHT_BUTTON_DOWN)  EmitInputFromRaw(EV_BTN_DOWN, 1, 0);
@@ -614,20 +787,51 @@ static LRESULT CALLBACK InputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
 // Cursor image capture and cache
 // ---------------------------------------------------------------------------
 
+// Immutable once built. Shared between every HCURSOR handle with identical pixels, so apps that
+// re-create their cursor constantly (new handle, same picture) look like one steady cursor.
 struct CursorImage {
     int w = 0, h = 0;               // padded image size
     float hx = 0.0f, hy = 0.0f;     // hotspot pixel index inside the padded image
     float comx = 0.0f, comy = 0.0f; // alpha centroid relative to hotspot
     float radius = 8.0f;            // max distance from hotspot to any visible pixel
-    bool valid = false;
     bool blank = false;
     bool direct = false;
-    uint32_t version = 0;
+    uint64_t contentId = 0;         // hash of size, hotspot and first frame
     std::vector<std::vector<uint32_t>> frames;  // premultiplied ARGB
+
+    size_t Bytes() const {
+        size_t n = sizeof(*this);
+        for (size_t i = 0; i < frames.size(); ++i) n += frames[i].size() * sizeof(uint32_t);
+        return n;
+    }
+};
+using CursorImagePtr = std::shared_ptr<CursorImage>;
+
+// Per-HCURSOR bookkeeping.
+struct CacheEntry {
+    CursorImagePtr img;       // null while this handle cannot be read
     ULONGLONG builtTick = 0;
     ULONGLONG lastUse = 0;
     ULONGLONG retryTick = 0;
+    int fails = 0;
 };
+
+static uint64_t HashImageContent(const CursorImage& img) {
+    uint64_t h = 1469598103934665603ULL;
+    auto mix = [&h](uint64_t v) {
+        h ^= v;
+        h *= 1099511628211ULL;
+    };
+    mix((uint64_t)img.w);
+    mix((uint64_t)img.h);
+    mix((uint64_t)(int)img.hx);
+    mix((uint64_t)(int)img.hy);
+    if (!img.frames.empty()) {
+        const std::vector<uint32_t>& f = img.frames[0];
+        for (size_t i = 0; i < f.size(); ++i) mix(f[i]);
+    }
+    return h;
+}
 
 static size_t CountVisible(const std::vector<uint32_t>& f) {
     size_t n = 0;
@@ -664,6 +868,7 @@ struct CaptureSurface {
     HGDIOBJ oldBmp = nullptr;
     void* bits = nullptr;
     int W = 0, H = 0;
+    std::vector<uint32_t> bufBlack, bufWhite;  // scratch reused between captures (no per-frame allocation)
 
     bool Init(int w, int h) {
         W = w;
@@ -707,7 +912,10 @@ static bool RenderCursorFrame(CaptureSurface& surf, HCURSOR cur, int step, int c
     const size_t count = (size_t)W * (size_t)H;
     const size_t bytes = count * 4;
 
-    std::vector<uint32_t> onBlack(count), onWhite(count);
+    std::vector<uint32_t>& onBlack = surf.bufBlack;
+    std::vector<uint32_t>& onWhite = surf.bufWhite;
+    onBlack.resize(count);
+    onWhite.resize(count);
 
     memset(surf.bits, 0x00, bytes);
     const BOOL ok1 = DrawIconEx(surf.dc, margin, margin, cur, cw, ch, (UINT)step, nullptr, DI_NORMAL);
@@ -851,7 +1059,8 @@ static bool DirectCapture(HBITMAP hbmColor, HBITMAP hbmMask, int cw, int ch, int
     return true;
 }
 
-static bool BuildCursorImage(HCURSOR cur, CursorImage& img) {
+// quick = capture only the first frame and fill contentId (cheap; used to identify a handle).
+static bool BuildCursorImage(HCURSOR cur, CursorImage& img, bool quick = false) {
     const ULONGLONG startMs = GetTickCount64();
 
     ICONINFO ii = {};
@@ -901,6 +1110,13 @@ static bool BuildCursorImage(HCURSOR cur, CursorImage& img) {
     img.direct = usedDirect;
     img.blank = CountVisible(img.frames[0]) < 2;
 
+    img.w = cw + 2 * kImageMargin;
+    img.h = ch + 2 * kImageMargin;
+    img.hx = (float)(hotX + kImageMargin);
+    img.hy = (float)(hotY + kImageMargin);
+    img.contentId = HashImageContent(img);
+    if (quick) return true;
+
     bool animated = false;
     if (!usedDirect && surfOk && !img.blank) {
         std::vector<uint32_t> f1, f2;
@@ -921,10 +1137,6 @@ static bool BuildCursorImage(HCURSOR cur, CursorImage& img) {
         }
     }
 
-    img.w = cw + 2 * kImageMargin;
-    img.h = ch + 2 * kImageMargin;
-    img.hx = (float)(hotX + kImageMargin);
-    img.hy = (float)(hotY + kImageMargin);
 
     double sumA = 0.0, sx = 0.0, sy = 0.0;
     float radius = 0.0f;
@@ -959,7 +1171,6 @@ static bool BuildCursorImage(HCURSOR cur, CursorImage& img) {
         img.comy = 0.0f;
     }
     img.radius = radius < 8.0f ? 8.0f : radius + 1.5f;
-    img.valid = true;
     return true;
 }
 
@@ -1001,6 +1212,9 @@ static inline uint32_t SampleBilinear(const uint32_t* p, int w, int h, float u, 
 // Dynamic APIs (Magnification, DPI, Z-Order Window Bands, WTS Session)
 // ---------------------------------------------------------------------------
 
+// MagShowSystemCursor, published for the crash filter (null while Magnification is not loaded).
+static std::atomic<BOOL(WINAPI*)(BOOL)> g_magShowFn{nullptr};
+
 struct MagApi {
     HMODULE mod = nullptr;
     BOOL(WINAPI* init)() = nullptr;
@@ -1009,18 +1223,25 @@ struct MagApi {
     bool initialized = false;
 
     bool Load() {
-        mod = LoadLibraryW(L"magnification.dll");
+        mod = LoadLibraryExW(L"magnification.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!mod) return false;
         init = (decltype(init))GetProcAddress(mod, "MagInitialize");
         uninit = (decltype(uninit))GetProcAddress(mod, "MagUninitialize");
         show = (decltype(show))GetProcAddress(mod, "MagShowSystemCursor");
         if (!init || !uninit || !show) return false;
         initialized = init() != FALSE;
+        if (initialized) {
+            // An instance that was killed while the pointer was hidden cannot show it again; do it now,
+            // before this instance hides anything.
+            show(TRUE);
+            g_magShowFn.store(show);
+        }
         return initialized;
     }
 
     void Unload() {
         if (initialized && show) show(TRUE);
+        g_magShowFn.store(nullptr);
         if (initialized && uninit) uninit();
         initialized = false;
         if (mod) FreeLibrary(mod);
@@ -1091,6 +1312,19 @@ static bool IsNonOccludingWindowClass(HWND w) {
            wcscmp(cls, L"SysShadow") == 0;
 }
 
+// The overlay window explorer.exe created in the UIAccess / system tools band (above Start, Search and the
+// notification center), looked up afresh each time so a reused handle is never drawn into.
+static HWND FindBandWindow(HWND failed) {
+    DWORD shellPid = 0;
+    if (HWND sh = GetShellWindow()) GetWindowThreadProcessId(sh, &shellPid);
+    for (HWND b = FindWindowExW(nullptr, nullptr, BAND_CLASS, nullptr); b;
+         b = FindWindowExW(nullptr, b, BAND_CLASS, nullptr)) {
+        DWORD owner = 0;
+        if (b != failed && GetWindowThreadProcessId(b, &owner) && (!shellPid || owner == shellPid)) return b;
+    }
+    return nullptr;
+}
+
 // ---------------------------------------------------------------------------
 // The engine: overlay window, physics and rendering (lives on the render thread)
 // ---------------------------------------------------------------------------
@@ -1100,7 +1334,6 @@ public:
     bool Init();
     void Run();
     void Shutdown();
-    void EmergencyRestore();
 
 private:
     void SyncSettings();
@@ -1116,12 +1349,19 @@ private:
     bool IsOccludedAt(int ix, int iy, HWND* outBlocker = nullptr) const;
     void ClearCursorCache();
 
-    CursorImage* GetCursorImage(HCURSOR cur, ULONGLONG now);
+    CursorImagePtr GetCursorImage(HCURSOR cur, ULONGLONG now);
+    CursorImagePtr BuildImage(HCURSOR cur);
+    CursorImagePtr FindByContent(const CursorImage& probe);
     void TrimCache(HCURSOR keep, ULONGLONG now);
+
+    uint64_t ResolveStable(ULONGLONG now, uint64_t obsKey, HCURSOR obsHandle, bool& pending);
+    bool InGrace(ULONGLONG now, ULONGLONG graceMs);
+    void ClearGrace();
 
     void ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool special, float live, float clickGain);
     void Frame(float dt, ULONGLONG nowMs);
     void Deactivate();
+    void SoftDeactivate();
     void ResetDynamics();
     void EnterCooldown(ULONGLONG nowMs, ULONGLONG durationMs, bool reloadMag, const wchar_t* reason);
     bool SetNativeHidden(bool hide);
@@ -1131,12 +1371,20 @@ private:
                              const Mat2& Ain, Vec2 offset, int& outX0, int& outY0, int& outX1, int& outY1);
     size_t Rasterize(const CursorImage& img, const std::vector<uint32_t>& src, const Mat2& A, Vec2 offset,
                      Vec2 blurVec, float blurDTheta, bool blurActive);
-    bool PresentOverlay(int ix, int iy);
+    void BlendFade(const CursorImage& old, const std::vector<uint32_t>& src, const Mat2& A, Vec2 offset,
+                   float t);
+    bool PresentOverlay(int ix, int iy, BYTE alpha);
     void FlushEvents();
 
     double NowSec() const;
     void SleepSeconds(double sec);
     void WaitNextFrame();
+    void WaitForWork(DWORD timeoutMs, bool checkMoved);
+    void ResolveTarget();
+    void HideTarget();
+    void RaiseTarget();
+    void ShowTarget();
+    DWORD AsyncFlag() const { return (m_target && m_target == m_band) ? SWP_ASYNCWINDOWPOS : 0; }
     void PumpMessages();
 
     // --- state ---
@@ -1146,9 +1394,14 @@ private:
 
     HINSTANCE m_hinst = nullptr;
     wchar_t m_className[64] = {};
-    HWND m_hwnd = nullptr;
+    HWND m_hwnd = nullptr;     // this process's own fallback overlay window
+    HWND m_band = nullptr;     // explorer.exe's band window, when it exists
+    HWND m_target = nullptr;   // the window frames are drawn into: m_band, else m_hwnd
+    HWND m_bandFailed = nullptr;
+    ULONGLONG m_bandFailedMs = 0;
+    HWND m_bandWatched = nullptr;
+    ULONGLONG m_tBand = 0;
     ATOM m_class = 0;
-    DWORD m_windowBand = 0;
     HDC m_memDc = nullptr;
     HBITMAP m_dib = nullptr;
     HGDIOBJ m_stockBmp = nullptr;
@@ -1164,6 +1417,8 @@ private:
 
     MagApi m_mag;
     bool m_nativeHidden = false;
+    bool m_softHidden = false;  // overlay hidden (typing / app hid the pointer) but the native cursor stays suppressed
+    int m_softX = 0, m_softY = 0;
     ULONGLONG m_hiddenAtMs = 0;
     ULONGLONG m_cooldownUntilMs = 0;
     bool m_needMagReload = false;
@@ -1176,7 +1431,6 @@ private:
     double m_lastT = 0.0;
     double m_deadline = 0.0;
     HANDLE m_timer = nullptr;
-    bool m_timePeriodSet = false;
 
     std::vector<RECT> m_monitors;
     ULONGLONG m_tMon = 0, m_tSys = 0, m_tEnv = 0, m_tTop = 0, m_tOcc = 0;
@@ -1190,15 +1444,16 @@ private:
             m_hHand = nullptr, m_hWait = nullptr, m_hAppStarting = nullptr,
             m_hCross = nullptr, m_hNo = nullptr, m_hHelp = nullptr;
 
-    std::unordered_map<HCURSOR, CursorImage> m_cache;
+    std::unordered_map<HCURSOR, CacheEntry> m_cache;
+    std::unordered_map<uint64_t, std::weak_ptr<CursorImage>> m_byContent;  // identical pixels -> one image
 
     // active tracking
     bool m_active = false;
     bool m_prevValid = false;
     bool m_forceRaster = true;
     HCURSOR m_curHandle = nullptr;
-    const CursorImage* m_curImg = nullptr;
-    uint32_t m_curVersion = 0;
+    CursorImagePtr m_curImg;
+    uint64_t m_curContentId = 0;
     ULONGLONG m_aniStart = 0;
     size_t m_lastFrameIdx = 0;
     int m_lastIx = 0, m_lastIy = 0;
@@ -1242,6 +1497,56 @@ private:
     float m_shakeAmp = 0.0f, m_shakePhase = 0.0f;
     float m_live = 1.0f;
     float m_accum = 0.0f;
+
+    // --- stability layer ---
+    struct KeySample {
+        ULONGLONG t;
+        uint64_t key;     // 0 = hidden, otherwise image content id (or handle bits if unreadable)
+        HCURSOR h;
+    };
+    KeySample m_hist[kHistCap] = {};
+    int m_histHead = 0, m_histCount = 0;
+    bool m_stableInit = false;
+    uint64_t m_stableKey = 0;
+    HCURSOR m_stableHandle = nullptr;
+    ULONGLONG m_graceStartMs = 0;
+    bool m_graceExpired = false;
+    ULONGLONG m_tRaise = 0;
+    ULONGLONG m_lastMoveMs = 0;
+    bool m_idleHint = false;
+
+    // --- shape cross-fade (old picture melts into the new one) ---
+    CursorImagePtr m_fadeImg;
+    size_t m_fadeFrame = 0;
+    ULONGLONG m_fadeStartMs = 0;
+    std::vector<uint32_t> m_fadeBuf;
+    int m_box[4] = {0, 0, -1, -1};  // bounding box of the last rasterized frame (x0, y0, x1, y1)
+
+    // --- appear animation ---
+    bool m_everShown = false;
+    bool m_hidSeen = false;
+    ULONGLONG m_hidSinceMs = 0, m_hidLastMs = 0;
+    bool m_appearing = false;
+    ULONGLONG m_appearStartMs = 0;
+    BYTE m_lastAlpha = 255;
+
+    // --- press depth / double-click ---
+    float m_press = 0.0f;
+    ULONGLONG m_lastDownMs[4] = {0, 0, 0, 0};
+
+    // --- jelly stop ---
+    bool m_jellyArmed = false;
+    float m_jellyPeak = 0.0f;
+    Vec2 m_jellyDir = {1.0f, 0.0f};
+    ULONGLONG m_lastJellyMs = 0;
+
+    // --- shake to find ---
+    AxisTurn m_turnX, m_turnY;
+    ULONGLONG m_turnTimes[kTurnCap] = {};
+    int m_turnCount = 0, m_turnHead = 0;
+    ULONGLONG m_lastTurnMs = 0;
+    bool m_shakeOn = false;
+    float m_shakeS = 0.0f, m_shakeV = 0.0f;  // enlargement above 1.0x and its velocity
 };
 
 // ---- timing ---------------------------------------------------------------
@@ -1269,7 +1574,13 @@ void Engine::SleepSeconds(double sec) {
 
 void Engine::WaitNextFrame() {
     if (!m_active) {
-        WaitForSingleObject(g_stopEvent, 16);
+        // Overlay inactive (pointer hidden, cooldown, paused): block on the wake event instead of polling.
+        WaitForWork(m_paused ? kPausedWaitMs : kInactiveWaitMs, false);
+        // A fast mouse can signal the wake event up to 1000 times a second; don't spin faster than ~60 Hz.
+        const double since = NowSec() - m_lastT;
+        if (since < kInactiveMinPeriodSec) {
+            WaitForSingleObject(g_stopEvent, (DWORD)((kInactiveMinPeriodSec - since) * 1000.0 + 1.0));
+        }
         m_deadline = NowSec();
         return;
     }
@@ -1291,6 +1602,31 @@ void Engine::WaitNextFrame() {
     if (remaining > 0.0) SleepSeconds(remaining);
 }
 
+// Blocks until the stop event, the wake event (the input thread signals it on every mouse move, click and
+// scroll), a window message, or `timeoutMs`. The timeout is only a safety net for changes that arrive without
+// input (a cursor shape change, the paused state). `checkMoved` is for the at-rest case, where the overlay
+// already sits at the cursor: it skips the wait if the cursor moved or an event is queued while the idle flag
+// was being published.
+void Engine::WaitForWork(DWORD timeoutMs, bool checkMoved) {
+    g_renderIdle.store(true, std::memory_order_seq_cst);
+
+    bool skip = false;
+    if (checkMoved) {
+        POINT p = {};
+        const bool moved = GetCursorPos(&p) && (p.x != m_lastIx || p.y != m_lastIy);
+        const bool queued = g_ringHead.load(std::memory_order_acquire) != g_ringTail.load(std::memory_order_acquire);
+        skip = moved || queued;
+    }
+    if (!skip) {
+        HANDLE h[2] = {g_stopEvent, g_wakeEvent};
+        const DWORD n = g_wakeEvent ? 2 : 1;
+        // MsgWait so the overlay window's own messages (display change, DPI) are never left waiting.
+        MsgWaitForMultipleObjectsEx(n, h, timeoutMs, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
+    g_renderIdle.store(false, std::memory_order_relaxed);
+    m_deadline = NowSec();
+}
+
 void Engine::PumpMessages() {
     MSG msg;
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -1305,14 +1641,7 @@ void Engine::PumpMessages() {
 bool Engine::Init() {
     QueryPerformanceFrequency(&m_freq);
 
-    HMODULE selfMod = nullptr;
-    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           reinterpret_cast<LPCWSTR>(&OverlayWndProc), &selfMod)) {
-        m_hinst = selfMod;
-    } else {
-        m_hinst = GetModuleHandleW(nullptr);
-    }
+    m_hinst = (HINSTANCE)&__ImageBase;
 
     RefreshSysCursors();
 
@@ -1322,7 +1651,7 @@ bool Engine::Init() {
         m_quns = (PFN_SHQueryUserNotificationState)GetProcAddress(shell32, "SHQueryUserNotificationState");
     }
 
-    wsprintfW(m_className, L"WhPhysicsCursor_%08X_%08X", GetCurrentProcessId(), GetTickCount());
+    lstrcpynW(m_className, OVERLAY_CLASS, 64);
 
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
@@ -1338,40 +1667,22 @@ bool Engine::Init() {
     const DWORD exStyle =
         WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
 
-    HMODULE user32 = GetModuleHandleW(L"user32.dll");
-    auto createInBand = user32
-        ? (PFN_CreateWindowInBand)GetProcAddress(user32, "CreateWindowInBand")
-        : nullptr;
-
-    if (createInBand) {
-        static const DWORD kBands[] = {2, 16, 4, 6, 1};
-        for (DWORD band : kBands) {
-            m_hwnd = createInBand(exStyle, m_className, L"Physics Cursor Overlay", WS_POPUP,
-                                  0, 0, 1, 1, nullptr, nullptr, m_hinst, nullptr, band);
-            if (m_hwnd) {
-                m_windowBand = band;
-                break;
-            }
-        }
-    }
-
-    if (!m_hwnd) {
-        m_hwnd = CreateWindowExW(exStyle, m_className, L"Physics Cursor Overlay", WS_POPUP,
-                                 0, 0, 1, 1, nullptr, nullptr, m_hinst, nullptr);
-        m_windowBand = 1;
-    }
-
+    // Fallback overlay window of this process. It stays hidden while explorer.exe's band window (above Start,
+    // Search and the notification center) exists; see ResolveTarget().
+    m_hwnd = CreateWindowExW(exStyle, m_className, L"Animated Dynamic Cursor Overlay", WS_POPUP,
+                             0, 0, 1, 1, nullptr, nullptr, m_hinst, nullptr);
     if (!m_hwnd) {
         Wh_Log(L"Overlay window creation failed (%lu)", GetLastError());
         return false;
     }
+    m_target = m_hwnd;
+    ResolveTarget();
 
     m_memDc = CreateCompatibleDC(nullptr);
     if (!m_memDc) return false;
 
     m_timer = CreateWaitableTimerExW(nullptr, nullptr, 0x00000002 /*HIGH_RESOLUTION*/, TIMER_ALL_ACCESS);
     if (!m_timer) m_timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
-    if (timeBeginPeriod(1) == TIMERR_NOERROR) m_timePeriodSet = true;
 
     const bool magLoaded = m_mag.Load();
     if (!magLoaded) {
@@ -1380,14 +1691,56 @@ bool Engine::Init() {
         Wh_Log(L"Magnification API unavailable at startup; will retry automatically.");
     }
 
-    DIAG(L"Init: hwnd=%llx band=%lu mag=%d",
-         (unsigned long long)(uintptr_t)m_hwnd, m_windowBand, magLoaded ? 1 : 0);
+    DIAG(L"Init: hwnd=%llx band=%llx mag=%d",
+         (unsigned long long)(uintptr_t)m_hwnd, (unsigned long long)(uintptr_t)m_band, magLoaded ? 1 : 0);
 
     RefreshMonitors();
     SyncSettings();
     m_lastT = NowSec();
     m_deadline = m_lastT;
     return true;
+}
+
+// Picks the window frames are drawn into: explorer.exe's band window if there is one, else our own window.
+void Engine::ResolveTarget() {
+    // A failure streak (a display change, say) must not keep the overlay below Start for good.
+    if (m_bandFailed && GetTickCount64() - m_bandFailedMs > kBandRetryMs) m_bandFailed = nullptr;
+    HWND band = FindBandWindow(m_bandFailed);
+    if (band != m_band || !m_target) {
+        if (m_visible) {
+            HideTarget();
+            m_visible = false;
+        }
+        m_band = band;
+        m_target = band ? band : m_hwnd;
+        m_bandWatched = nullptr;
+    }
+    // explorer hides its window as soon as this process ends, however it ends, so a crashed or killed mod
+    // never leaves its last frame on screen.
+    if (m_band && m_band != m_bandWatched) {
+        PostMessageW(m_band, WM_APP_WATCH, GetCurrentProcessId(), 0);
+        m_bandWatched = m_band;
+    }
+}
+
+// The band window belongs to explorer.exe, so none of these may wait for it to answer: async positioning.
+void Engine::HideTarget() {
+    if (!m_target) return;
+    SetWindowPos(m_target, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW | AsyncFlag());
+}
+
+void Engine::RaiseTarget() {
+    if (!m_target) return;
+    SetWindowPos(m_target, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | AsyncFlag());
+}
+
+// Position and size are set by UpdateLayeredWindow, so showing never carries a (possibly stale) rectangle.
+void Engine::ShowTarget() {
+    if (!m_target) return;
+    SetWindowPos(m_target, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW | AsyncFlag());
 }
 
 void Engine::SyncSettings() {
@@ -1467,10 +1820,10 @@ bool Engine::InsideAll(int x, int y, const RECT* clip) const {
 
 bool Engine::IsOccludedAt(int ix, int iy, HWND* outBlocker) const {
     if (outBlocker) *outBlocker = nullptr;
-    if (!m_hwnd) return true;
+    if (!m_target) return true;
 
     int checked = 0;
-    for (HWND w = GetWindow(m_hwnd, GW_HWNDPREV); w && checked < 64;
+    for (HWND w = GetWindow(m_target, GW_HWNDPREV); w && checked < 64;
          w = GetWindow(w, GW_HWNDPREV), ++checked) {
         if (!IsWindowVisible(w) || IsIconic(w)) continue;
         const LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
@@ -1552,9 +1905,14 @@ void Engine::UpdatePaused() {
 
 void Engine::ClearCursorCache() {
     m_cache.clear();
+    m_byContent.clear();
     m_curHandle = nullptr;
-    m_curImg = nullptr;
-    m_curVersion = 0;
+    m_curImg.reset();
+    m_curContentId = 0;
+    m_stableInit = false;
+    m_stableKey = 0;
+    m_stableHandle = nullptr;
+    m_histCount = 0;
     m_forceRaster = true;
 }
 
@@ -1575,28 +1933,140 @@ void Engine::Periodic(ULONGLONG nowMs) {
         UpdatePaused();
         m_tEnv = nowMs;
     }
+    if (nowMs - m_tBand > (m_band ? 1000 : 500)) {
+        ResolveTarget();
+        m_tBand = nowMs;
+    }
     if (m_visible && nowMs - m_tTop > 300) {
-        SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        // Only touch the z-order when something actually sits above the overlay.
+        if (GetWindow(m_target, GW_HWNDPREV)) RaiseTarget();
         m_tTop = nowMs;
     }
 }
 
 // ---- cursor cache -----------------------------------------------------------
 
+// ---- stability layer ---------------------------------------------------------------
+
+// Debounces what the system reports. Apps like Paint can flip the cursor for a frame or two, re-create
+// it on every mouse move, or briefly report "no cursor". We only follow a change once it has persisted
+// (or once it clearly dominates an oscillation), and we identify cursors by picture, so a new handle
+// with the same pixels is not a change at all.
+uint64_t Engine::ResolveStable(ULONGLONG now, uint64_t obsKey, HCURSOR obsHandle, bool& pending) {
+    pending = false;
+    m_hist[m_histHead] = {now, obsKey, obsHandle};
+    m_histHead = (m_histHead + 1) % kHistCap;
+    if (m_histCount < kHistCap) ++m_histCount;
+
+    // First sample, stabilizer off, cursor re-appearing (never delay that) or no change at all.
+    if (!m_stableInit || !m_S.stabilizer || m_stableKey == 0 || obsKey == m_stableKey) {
+        m_stableInit = true;
+        m_stableKey = obsKey;
+        m_stableHandle = obsHandle;
+        return m_stableKey;
+    }
+
+    // How long has the new state been continuously observed?
+    int run = 0;
+    ULONGLONG runStart = now;
+    for (int i = 0; i < m_histCount; ++i) {
+        const KeySample& s = m_hist[(m_histHead + kHistCap - 1 - i) % kHistCap];
+        if (s.key != obsKey) break;
+        ++run;
+        runStart = s.t;
+    }
+    const ULONGLONG need = obsKey ? kShapeDebounceMs : kHideDebounceMs;
+    if (run >= 2 && now - runStart >= need) {
+        m_stableKey = obsKey;
+        m_stableHandle = obsHandle;
+        return m_stableKey;
+    }
+
+    // The app is flipping back and forth: settle on whichever state dominates the recent window.
+    uint64_t cand[kHistCap];
+    HCURSOR candH[kHistCap];
+    int cnt[kHistCap];
+    int nc = 0, total = 0;
+    for (int i = 0; i < m_histCount; ++i) {
+        const KeySample& s = m_hist[(m_histHead + kHistCap - 1 - i) % kHistCap];
+        if (now - s.t > kVoteWindowMs) break;
+        ++total;
+        int k = 0;
+        while (k < nc && cand[k] != s.key) ++k;
+        if (k == nc) {
+            cand[nc] = s.key;
+            candH[nc] = s.h;  // newest handle for this picture
+            cnt[nc] = 0;
+            ++nc;
+        }
+        ++cnt[k];
+    }
+    if (total >= 6) {
+        int bi = 0;
+        for (int k = 1; k < nc; ++k) {
+            if (cnt[k] > cnt[bi]) bi = k;
+        }
+        if (cand[bi] != m_stableKey && cnt[bi] * 100 >= total * 60) {
+            m_stableKey = cand[bi];
+            m_stableHandle = candH[bi];
+            return m_stableKey;
+        }
+    }
+
+    pending = true;
+    return m_stableKey;
+}
+
+// Brief transient states (occluded, blank cursor, unreadable cursor) keep the overlay up for a short
+// grace period instead of flashing the native cursor. Once it expires we stay on the native cursor until
+// a good frame clears the latch, so there is never an on/off cycle.
+bool Engine::InGrace(ULONGLONG now, ULONGLONG graceMs) {
+    if (!m_S.stabilizer || !m_active || !m_visible || graceMs == 0 || m_graceExpired) return false;
+    if (m_graceStartMs == 0) m_graceStartMs = now;
+    if (now - m_graceStartMs < graceMs) return true;
+    m_graceExpired = true;
+    return false;
+}
+
+void Engine::ClearGrace() {
+    m_graceStartMs = 0;
+    m_graceExpired = false;
+}
+
+// ---- cursor cache -----------------------------------------------------------
+
+static ULONGLONG RetryDelayMs(int fails) {
+    static const ULONGLONG kDelays[] = {0, 8, 16, 32, 64, 128, 256, 512, 1000};
+    const int n = (int)(sizeof(kDelays) / sizeof(kDelays[0]));
+    return kDelays[fails < 0 ? 0 : (fails >= n ? n - 1 : fails)];
+}
+
 void Engine::TrimCache(HCURSOR keep, ULONGLONG now) {
-    if (m_cache.size() <= 64) return;
+    size_t bytes = 0;
+    for (auto it = m_byContent.begin(); it != m_byContent.end();) {
+        CursorImagePtr sp = it->second.lock();
+        if (!sp) {
+            it = m_byContent.erase(it);
+            continue;
+        }
+        bytes += sp->Bytes();
+        ++it;
+    }
+    if (m_cache.size() <= 64 && bytes <= kCacheByteBudget) return;
+
+    auto isProtected = [&](HCURSOR h) {
+        return h == keep || h == m_curHandle || h == m_stableHandle || IsSystemCursor(h);
+    };
     for (auto it = m_cache.begin(); it != m_cache.end();) {
-        if (it->first != keep && it->first != m_curHandle && !IsSystemCursor(it->first) &&
-            now - it->second.lastUse > 20000) {
+        if (!isProtected(it->first) && now - it->second.lastUse > 1500) {
             it = m_cache.erase(it);
         } else {
             ++it;
         }
     }
-    if (m_cache.size() > 128) {
+    if (m_cache.size() > 160 || bytes > kCacheByteBudget) {
         for (auto it = m_cache.begin(); it != m_cache.end();) {
-            if (it->first != keep && it->first != m_curHandle && !IsSystemCursor(it->first)) {
+            if (!isProtected(it->first)) {
                 it = m_cache.erase(it);
             } else {
                 ++it;
@@ -1605,55 +2075,73 @@ void Engine::TrimCache(HCURSOR keep, ULONGLONG now) {
     }
 }
 
-CursorImage* Engine::GetCursorImage(HCURSOR cur, ULONGLONG now) {
+CursorImagePtr Engine::FindByContent(const CursorImage& probe) {
+    auto it = m_byContent.find(probe.contentId);
+    if (it == m_byContent.end()) return nullptr;
+    CursorImagePtr sp = it->second.lock();
+    if (!sp) return nullptr;
+    if (sp->w != probe.w || sp->h != probe.h || sp->hx != probe.hx || sp->hy != probe.hy ||
+        sp->frames.empty() || probe.frames.empty() || sp->frames[0] != probe.frames[0]) {
+        return nullptr;
+    }
+    return sp;
+}
+
+// Identify the handle by a cheap first-frame capture. If we already know that picture, reuse it;
+// only a genuinely new picture pays for the full (animated) capture.
+CursorImagePtr Engine::BuildImage(HCURSOR cur) {
+    CursorImage probe;
+    if (!BuildCursorImage(cur, probe, true)) return nullptr;
+    if (CursorImagePtr sp = FindByContent(probe)) return sp;
+
+    CursorImage full;
+    if (!BuildCursorImage(cur, full, false)) return nullptr;
+    CursorImagePtr sp = std::make_shared<CursorImage>(std::move(full));
+    m_byContent[sp->contentId] = sp;
+    DIAG(L"Cursor built: handle=%llx size=%dx%d hot=%d,%d frames=%d blank=%d direct=%d",
+         (unsigned long long)(uintptr_t)cur, sp->w, sp->h, (int)sp->hx, (int)sp->hy,
+         (int)sp->frames.size(), sp->blank ? 1 : 0, sp->direct ? 1 : 0);
+    return sp;
+}
+
+CursorImagePtr Engine::GetCursorImage(HCURSOR cur, ULONGLONG now) {
     if (!cur) return nullptr;
     auto it = m_cache.find(cur);
     if (it == m_cache.end()) {
-        CursorImage img;
-        const bool ok = BuildCursorImage(cur, img);
-        img.valid = ok;
-        img.builtTick = now;
-        img.lastUse = now;
-        img.retryTick = now;
-        DIAG(L"Cursor cached: handle=%llx ok=%d size=%dx%d hot=%d,%d frames=%d blank=%d direct=%d",
-             (unsigned long long)(uintptr_t)cur, ok ? 1 : 0, img.w, img.h, (int)img.hx, (int)img.hy,
-             (int)img.frames.size(), img.blank ? 1 : 0, img.direct ? 1 : 0);
-        it = m_cache.emplace(cur, std::move(img)).first;
+        CacheEntry e;
+        e.builtTick = e.lastUse = e.retryTick = now;
+        e.img = BuildImage(cur);
+        e.fails = e.img ? 0 : 1;
+        if (!e.img) DIAG(L"Cursor capture failed (will retry): handle=%llx", (unsigned long long)(uintptr_t)cur);
+        it = m_cache.emplace(cur, std::move(e)).first;
+        CursorImagePtr result = it->second.img;
         TrimCache(cur, now);
-    } else {
-        CursorImage& ci = it->second;
-        ci.lastUse = now;
-        if (ci.valid && !IsSystemCursor(cur) && now - ci.builtTick > 15000) {
-            CursorImage fresh;
-            if (BuildCursorImage(cur, fresh)) {
-                const bool changed = fresh.w != ci.w || fresh.h != ci.h || fresh.hx != ci.hx ||
-                                     fresh.hy != ci.hy || fresh.blank != ci.blank ||
-                                     fresh.frames != ci.frames;
-                if (changed) {
-                    fresh.valid = true;
-                    fresh.version = ci.version + 1;
-                    fresh.lastUse = now;
-                    fresh.builtTick = now;
-                    ci = std::move(fresh);
-                } else {
-                    ci.builtTick = now;
-                }
-            } else {
-                ci.builtTick = now;
-            }
-        } else if (!ci.valid && now - ci.retryTick > 1000) {
-            CursorImage fresh;
-            ci.retryTick = now;
-            if (BuildCursorImage(cur, fresh)) {
-                fresh.valid = true;
-                fresh.version = ci.version + 1;
-                fresh.builtTick = now;
-                fresh.lastUse = now;
-                ci = std::move(fresh);
-            }
+        return result;
+    }
+
+    CacheEntry& e = it->second;
+    e.lastUse = now;
+    if (e.img) {
+        // A cheap first-frame re-check now and then. App cursors: a handle may be recycled for a different
+        // picture. System cursors: SetSystemCursor (other cursor mods) swaps the picture but keeps the handle.
+        const ULONGLONG revalMs = IsSystemCursor(cur) ? kSystemRevalidateMs : kCustomRevalidateMs;
+        if (now - e.builtTick > revalMs) {
+            e.builtTick = now;
+            if (CursorImagePtr p = BuildImage(cur)) e.img = std::move(p);
+        }
+    } else if (now - e.retryTick >= RetryDelayMs(e.fails)) {
+        // A failed capture is usually transient (the app destroyed or is still creating the cursor):
+        // retry quickly at first, then back off.
+        e.retryTick = now;
+        if (CursorImagePtr p = BuildImage(cur)) {
+            e.img = std::move(p);
+            e.builtTick = now;
+            e.fails = 0;
+        } else if (e.fails < 16) {
+            ++e.fails;
         }
     }
-    return it->second.valid ? &it->second : nullptr;
+    return e.img;
 }
 
 // ---- canvas / rendering ------------------------------------------------------
@@ -1780,7 +2268,12 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
 
     int bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
     if (!blurActive) {
-        return RasterizeToBuffer(m_bits, img, src, Ain, offset, bx0, by0, bx1, by1);
+        const size_t vis = RasterizeToBuffer(m_bits, img, src, Ain, offset, bx0, by0, bx1, by1);
+        m_box[0] = bx0;
+        m_box[1] = by0;
+        m_box[2] = bx1;
+        m_box[3] = by1;
+        return vis;
     }
 
     const int size = m_canvasSize;
@@ -1791,6 +2284,10 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
     const size_t baseVisible = RasterizeToBuffer(m_tempBuf.data(), img, src, Ain, offset, bx0, by0, bx1, by1);
     if (baseVisible < 2) {
         memset(m_bits, 0, totalPx * 4);
+        m_box[0] = 0;
+        m_box[1] = 0;
+        m_box[2] = -1;
+        m_box[3] = -1;
         return baseVisible;
     }
 
@@ -1805,6 +2302,10 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
 
     if (maxDisp < 0.75f) {
         memcpy(m_bits, m_tempBuf.data(), totalPx * 4);
+        m_box[0] = bx0;
+        m_box[1] = by0;
+        m_box[2] = bx1;
+        m_box[3] = by1;
         return baseVisible;
     }
 
@@ -1859,6 +2360,11 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
         ux1 = MaxI(ux1, tap.tx1);
         uy1 = MaxI(uy1, tap.ty1);
     }
+
+    m_box[0] = ux0;
+    m_box[1] = uy0;
+    m_box[2] = ux1;
+    m_box[3] = uy1;
 
     const size_t rowSpan = (size_t)(ux1 - ux0 + 1) * sizeof(AccumPx);
     for (int y = uy0; y <= uy1; ++y) {
@@ -1970,17 +2476,69 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
     return visiblePx;
 }
 
-bool Engine::PresentOverlay(int ix, int iy) {
+bool Engine::PresentOverlay(int ix, int iy, BYTE alpha) {
     const int half = m_canvasSize / 2;
     POINT dst = {ix - half, iy - half};
     SIZE sz = {m_canvasSize, m_canvasSize};
     POINT srcPt = {0, 0};
     BLENDFUNCTION bf = {};
     bf.BlendOp = AC_SRC_OVER;
-    bf.SourceConstantAlpha = 255;
+    bf.SourceConstantAlpha = alpha;
     bf.AlphaFormat = AC_SRC_ALPHA;
     GdiFlush();
-    return UpdateLayeredWindow(m_hwnd, nullptr, &dst, &sz, m_memDc, &srcPt, 0, &bf, ULW_ALPHA) != FALSE;
+    return UpdateLayeredWindow(m_target, nullptr, &dst, &sz, m_memDc, &srcPt, 0, &bf, ULW_ALPHA) != FALSE;
+}
+
+// Blend the previous cursor picture (rasterized with the same transform, so the hotspot stays locked)
+// under the freshly rasterized one. `t` is how far the new picture has come in (0 = all old, 1 = all new).
+void Engine::BlendFade(const CursorImage& old, const std::vector<uint32_t>& src, const Mat2& A, Vec2 offset,
+                       float t) {
+    const int size = m_canvasSize;
+    const size_t total = (size_t)size * (size_t)size;
+    if (m_fadeBuf.size() != total) m_fadeBuf.resize(total);
+    offset.x = ClampF(offset.x, -48.0f, 48.0f);
+    offset.y = ClampF(offset.y, -48.0f, 48.0f);
+
+    int x0 = 0, y0 = 0, x1 = -1, y1 = -1;
+    RasterizeToBuffer(m_fadeBuf.data(), old, src, A, offset, x0, y0, x1, y1);
+    if (m_box[2] >= m_box[0] && m_box[3] >= m_box[1]) {
+        x0 = MinI(x0, m_box[0]);
+        y0 = MinI(y0, m_box[1]);
+        x1 = MaxI(x1, m_box[2]);
+        y1 = MaxI(y1, m_box[3]);
+    }
+    x0 = ClampI(x0, 0, size - 1);
+    y0 = ClampI(y0, 0, size - 1);
+    x1 = ClampI(x1, 0, size - 1);
+    y1 = ClampI(y1, 0, size - 1);
+
+    const uint32_t tn = (uint32_t)ClampI((int)(t * 256.0f + 0.5f), 0, 256);
+    const uint32_t to = 256u - tn;
+
+    for (int y = y0; y <= y1; ++y) {
+        uint32_t* row = m_bits + (size_t)y * size;
+        const uint32_t* orow = m_fadeBuf.data() + (size_t)y * size;
+        for (int x = x0; x <= x1; ++x) {
+            const uint32_t n = row[x];
+            const uint32_t o = orow[x];
+            if ((n | o) == 0u) continue;
+
+            const uint32_t nb = ((n & 255u) * tn) >> 8;
+            const uint32_t ng = (((n >> 8) & 255u) * tn) >> 8;
+            const uint32_t nr = (((n >> 16) & 255u) * tn) >> 8;
+            const uint32_t na = ((n >> 24) * tn) >> 8;
+
+            // the old picture fades out and also steps aside wherever the new one already covers it
+            const uint32_t wo = (to * (255u - na)) / 255u;
+            const uint32_t ob = ((o & 255u) * wo) >> 8;
+            const uint32_t og = (((o >> 8) & 255u) * wo) >> 8;
+            const uint32_t orr = (((o >> 16) & 255u) * wo) >> 8;
+            const uint32_t oa = ((o >> 24) * wo) >> 8;
+
+            row[x] = (MinU32(na + oa, 255u) << 24) | (MinU32(nr + orr, 255u) << 16) |
+                     (MinU32(ng + og, 255u) << 8) | MinU32(nb + ob, 255u);
+        }
+    }
 }
 
 // ---- native cursor visibility --------------------------------------------------
@@ -2019,16 +2577,44 @@ void Engine::ResetDynamics() {
     m_velF = m_accF = m_peakVel = Vec2();
     m_accum = 0.0f;
     m_wasBlurred = false;
+    m_press = 0.0f;
+    m_jellyArmed = false;
+    m_jellyPeak = 0.0f;
+    m_turnX = AxisTurn();
+    m_turnY = AxisTurn();
+    m_turnCount = 0;
+    m_turnHead = 0;
+    m_shakeOn = false;
+    m_shakeS = m_shakeV = 0.0f;
+    m_fadeImg.reset();
+    m_appearing = false;
     for (int i = 0; i < 4; ++i) m_contact[i] = false;
     for (int i = 0; i < 3; ++i) {
         m_pollBtnDown[i] = (GetAsyncKeyState(i == 0 ? VK_LBUTTON : (i == 1 ? VK_RBUTTON : VK_MBUTTON)) & 0x8000) != 0;
     }
 }
 
+// Hides the overlay but deliberately leaves the native cursor suppressed. Used when the pointer itself is
+// hidden (e.g. "Hide pointer while typing"): handing the real cursor back at that moment makes it flash
+// for a frame or two when the pointer returns, before the overlay can take over again.
+void Engine::SoftDeactivate() {
+    m_softHidden = true;
+    if (m_visible) {
+        HideTarget();
+        m_visible = false;
+    }
+    if (m_active) {
+        m_active = false;
+        m_prevValid = false;
+        ResetDynamics();
+    }
+}
+
 void Engine::Deactivate() {
+    m_softHidden = false;
     if (m_nativeHidden) SetNativeHidden(false);
-    if (m_visible && m_hwnd) {
-        ShowWindow(m_hwnd, SW_HIDE);
+    if (m_visible) {
+        HideTarget();
         m_visible = false;
     }
     if (m_active) {
@@ -2051,10 +2637,6 @@ void Engine::FlushEvents() {
     }
 }
 
-void Engine::EmergencyRestore() {
-    if (m_mag.show) m_mag.show(TRUE);
-}
-
 void Engine::ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool special,
                               float live, float clickGain) {
     if (clickGain <= 0.001f) return;
@@ -2062,6 +2644,19 @@ void Engine::ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool s
     const float swSpd = m_S.cursorSwitchSpeed;
     if (down) {
         float cMult = 1.0f;
+        // A quick second press of the same button gets an extra punch (double-click pulse).
+        if (button < 4) {
+            const ULONGLONG nowT = GetTickCount64();
+            const ULONGLONG gap = nowT - m_lastDownMs[button];
+            if (m_lastDownMs[button] != 0 && gap > 40 && gap < 380) {
+                m_clickV += 4.0f * clickGain;
+                m_omega -= kickSign * 0.5f * clickGain;
+                if (!m_rapidSwitch && live > 0.01f) {
+                    m_popV = ClampF(m_popV + 2.4f * clickGain * swSpd, -35.0f, 35.0f);
+                }
+            }
+            m_lastDownMs[button] = nowT;
+        }
         // Settle any lingering switch-float cleanly when clicking.
         m_floatY *= 0.45f;
         m_floatV *= 0.45f;
@@ -2100,6 +2695,8 @@ void Engine::ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool s
 // ---- per frame -------------------------------------------------------------------
 
 void Engine::Frame(float dt, ULONGLONG nowMs) {
+    m_idleHint = false;
+
     if (m_cooldownUntilMs != 0) {
         if (nowMs < m_cooldownUntilMs) {
             Deactivate();
@@ -2124,13 +2721,64 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     CURSORINFO ci = {};
     ci.cbSize = sizeof(ci);
     const bool gotInfo = GetCursorInfo(&ci) != FALSE;
-    const bool visible = gotInfo && (ci.flags & CURSOR_SHOWING) != 0 &&
+    const bool showing = gotInfo && (ci.flags & CURSOR_SHOWING) != 0 &&
                          (ci.flags & CURSOR_SUPPRESSED) == 0 && ci.hCursor != nullptr;
 
-    if (!visible || m_paused) {
-        if (m_nativeHidden && !m_paused && nowMs - m_hiddenAtMs < 120) {
-            if (++m_selfVanishStrikes >= 6) {
-                EnterCooldown(nowMs, 1500, true, L"cursor visibility feedback loop");
+    if (m_paused) {
+        m_stableInit = false;
+        Deactivate();
+        FlushEvents();
+        return;
+    }
+
+    if (!showing && m_nativeHidden && nowMs - m_hiddenAtMs < 120) {
+        if (++m_selfVanishStrikes >= 6) {
+            EnterCooldown(nowMs, 1500, true, L"cursor visibility feedback loop");
+            FlushEvents();
+            return;
+        }
+    }
+    if (m_nativeHidden && nowMs - m_hiddenAtMs >= 150) m_selfVanishStrikes = 0;
+    if (m_nativeHidden && nowMs - m_hiddenAtMs >= 400) m_arrowBlankStrikes = 0;
+
+    POINT pt = {m_lastIx, m_lastIy};
+    if (gotInfo) {
+        pt = ci.ptScreenPos;
+    } else {
+        GetCursorPos(&pt);
+    }
+    const int ix = pt.x;
+    const int iy = pt.y;
+
+    // ---- what is the system showing, after filtering out flicker? ----
+    // Cursors are keyed by picture (not handle), so apps that re-create the same cursor on every
+    // mouse move do not look like a change.
+    const HCURSOR obsHandle = showing ? ci.hCursor : nullptr;
+    uint64_t obsKey = 0;
+    if (obsHandle) {
+        CursorImagePtr obsImg = GetCursorImage(obsHandle, nowMs);
+        obsKey = obsImg ? obsImg->contentId : (0x8000000000000000ULL ^ (uint64_t)(uintptr_t)obsHandle);
+    }
+    bool pending = false;
+    const uint64_t stableKey = ResolveStable(nowMs, obsKey, obsHandle, pending);
+    const HCURSOR stable = stableKey ? m_stableHandle : nullptr;
+    if (!stable) {
+        // Confirmed hidden: the debounce already waited out brief hide/show blips.
+        if (!m_hidSeen) {
+            m_hidSeen = true;
+            m_hidSinceMs = nowMs;
+        }
+        m_hidLastMs = nowMs;
+        // Typing hides the pointer until the mouse moves. Keep the native cursor suppressed in that case so
+        // it cannot flash when the pointer comes back. If the mouse moves and the pointer is STILL not
+        // showing, it was not a typing-hide, so give the native cursor back as before (safety net).
+        if (m_nativeHidden && gotInfo) {
+            if (!m_softHidden) {
+                m_softX = ix;
+                m_softY = iy;
+            }
+            if (ix == m_softX && iy == m_softY) {
+                SoftDeactivate();
                 FlushEvents();
                 return;
             }
@@ -2139,20 +2787,21 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         FlushEvents();
         return;
     }
-    if (m_nativeHidden && nowMs - m_hiddenAtMs >= 150) m_selfVanishStrikes = 0;
-    if (m_nativeHidden && nowMs - m_hiddenAtMs >= 400) m_arrowBlankStrikes = 0;
 
-    const int ix = ci.ptScreenPos.x;
-    const int iy = ci.ptScreenPos.y;
-
-    if (nowMs - m_tOcc > 100 || (m_occluded && (ix != m_lastIx || iy != m_lastIy))) {
+    // ---- covered by a window above the overlay band? ----
+    if (nowMs - m_tOcc > (ULONGLONG)(m_occluded ? 33 : 100) ||
+        (m_occluded && (ix != m_lastIx || iy != m_lastIy))) {
         m_tOcc = nowMs;
         HWND blocker = nullptr;
-        if (IsOccludedAt(ix, iy, &blocker)) {
-            SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-            m_occluded = IsOccludedAt(ix, iy, &blocker);
-            if (m_occluded && blocker != m_lastBlocker) {
+        bool occ = IsOccludedAt(ix, iy, &blocker);
+        if (occ && nowMs - m_tRaise > 250) {
+            m_tRaise = nowMs;
+            RaiseTarget();
+            occ = IsOccludedAt(ix, iy, &blocker);
+        }
+        if (occ) {
+            m_occluded = true;
+            if (blocker != m_lastBlocker) {
                 m_lastBlocker = blocker;
                 wchar_t bcls[64] = {};
                 if (blocker) GetClassNameW(blocker, bcls, 64);
@@ -2164,47 +2813,75 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         }
     }
     if (m_occluded) {
+        if (InGrace(nowMs, kOccludeGraceMs)) return;
         Deactivate();
         FlushEvents();
         return;
     }
 
-    CursorImage* img = GetCursorImage(ci.hCursor, nowMs);
+    // ---- pick the image to draw ----
+    HCURSOR useHandle = stable;
+    CursorImagePtr img = GetCursorImage(stable, nowMs);
     if (!img) {
-        if (m_curImg && m_curImg->valid && !m_curImg->blank) {
-            img = const_cast<CursorImage*>(m_curImg);
+        // Not mirrorable (yet): a brand-new handle whose first capture failed, or a cursor DrawIconEx
+        // cannot read. Keep the previous picture for a moment; if it stays unreadable give the real
+        // cursor back instead of guessing.
+        if (m_curImg && !m_curImg->blank && InGrace(nowMs, kUnbuildableGraceMs)) {
+            img = m_curImg;
+            useHandle = m_curHandle;
         } else {
-            img = GetCursorImage(m_hArrow, nowMs);
+            Deactivate();
+            FlushEvents();
+            return;
         }
-    }
-    if (!img) {
-        Deactivate();
-        FlushEvents();
-        return;
-    }
-    if (img->blank) {
-        if (ci.hCursor == m_hArrow && m_nativeHidden && nowMs - m_hiddenAtMs < 400 &&
+    } else if (img->blank) {
+        if (stable == m_hArrow && m_nativeHidden && nowMs - m_hiddenAtMs < 400 &&
             ++m_arrowBlankStrikes >= 4) {
             EnterCooldown(nowMs, 1500, true, L"arrow cursor turned blank after hide");
             FlushEvents();
             return;
         }
-        Deactivate();
-        FlushEvents();
-        return;
+        // Apps that draw their own cursor use blank ones; a short blank blip must not flash the native one.
+        if (m_curImg && !m_curImg->blank && InGrace(nowMs, kBlankGraceMs)) {
+            img = m_curImg;
+            useHandle = m_curHandle;
+        } else {
+            Deactivate();
+            FlushEvents();
+            return;
+        }
+    } else {
+        ClearGrace();
     }
 
     const Vec2 pos = {(float)ix, (float)iy};
-    const CursorKind kind = ClassifyCursor(ci.hCursor);
+    const CursorKind kind = ClassifyCursor(useHandle);
     const bool special = m_S.specialCursorEffects;
     const bool leftHeld = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
 
     if (!m_active) {
         m_active = true;
+        m_softHidden = false;
         ResetDynamics();
         m_prevValid = false;
         m_forceRaster = true;
         m_logRaster = true;
+
+        // A cursor that changed while the overlay was away is not a "switch" worth animating.
+        m_curImg.reset();
+        m_curHandle = nullptr;
+        m_curContentId = 0;
+
+        // Pop in after the cursor was hidden for a while (typing) and on the very first appearance.
+        const bool hiddenLong = m_hidSeen && (m_hidLastMs - m_hidSinceMs >= kAppearMinHiddenMs);
+        m_hidSeen = false;
+        if (m_S.appearAnim && (!m_everShown || hiddenLong)) {
+            m_appearing = true;
+            m_appearStartMs = nowMs;
+            m_popX = -0.30f;
+            m_popV = 4.5f;
+        }
+        m_everShown = true;
     }
 
     // Lever arm of the body relative to the hotspot pivot.
@@ -2218,7 +2895,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const float rg = MaxF(7.0f, 0.28f * img->radius);
     const float L2 = len0 * len0 + rg * rg;
 
-    const float subtleKeep = (m_S.subtleText && IsSubtleCursor(ci.hCursor))
+    const float subtleKeep = (m_S.subtleText && IsSubtleCursor(useHandle))
                                  ? ClampF(1.0f - m_S.subtleReduction, 0.0f, 1.0f)
                                  : 1.0f;
     const float swInt = m_S.cursorSwitchIntensity;
@@ -2227,8 +2904,11 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
 
     // ---- track cursor switch rate over the last 1 second ----
     const CursorKind prevKind = ClassifyCursor(m_curHandle);
-    const bool cursorChanged = (ci.hCursor != m_curHandle || img != m_curImg || img->version != m_curVersion);
-    const bool handleSwitched = (m_curHandle != nullptr && ci.hCursor != m_curHandle);
+    const bool contentChanged = !m_curImg || img->contentId != m_curContentId;
+    const bool cursorChanged = (useHandle != m_curHandle || img != m_curImg);
+    // A "switch" is a logical change of what the cursor looks like or means. A new HCURSOR with identical
+    // pixels (apps that re-create their cursor on every mouse move) is deliberately not a switch.
+    const bool handleSwitched = (m_curImg != nullptr) && (contentChanged || kind != prevKind);
     if (handleSwitched) {
         m_switchTimes[m_switchTimeHead] = nowMs;
         m_switchTimeHead = (m_switchTimeHead + 1) % kSwitchHistCap;
@@ -2250,11 +2930,22 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
 
     // ---- customizable floaty, stretchy pop animation on cursor shape switch ----
     if (cursorChanged) {
-        m_curHandle = ci.hCursor;
+        const CursorImagePtr oldImg = m_curImg;
+        const size_t oldFrame = m_lastFrameIdx;
+        m_curHandle = useHandle;
         m_curImg = img;
-        m_curVersion = img->version;
-        m_aniStart = nowMs;
+        if (contentChanged) {
+            m_curContentId = img->contentId;
+            m_aniStart = nowMs;
+        }
         m_forceRaster = true;
+
+        if (contentChanged && handleSwitched && m_S.shapeFade && !m_rapidSwitch && oldImg &&
+            !oldImg->blank && !img->blank && !oldImg->frames.empty()) {
+            m_fadeImg = oldImg;
+            m_fadeFrame = oldFrame < oldImg->frames.size() ? oldFrame : 0;
+            m_fadeStartMs = nowMs;
+        }
 
         const float effSwInt = swInt * subtleKeep;
         const float effSwFloat = swFloat * subtleKeep;
@@ -2345,6 +3036,37 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
             }
             m_omega = ClampF(m_omega + m_switchSign * tiltKick * effSwInt * jitterScale, -55.0f, 55.0f);
         }
+    }
+
+    // ---- cross-fade progress (old shape melts into the new one) ----
+    bool fadeActive = false;
+    float fadeT = 1.0f;
+    if (m_fadeImg) {
+        const float dur = (float)kFadeMs / ClampF(swSpd, 0.4f, 2.5f);
+        const float e = (float)(nowMs - m_fadeStartMs) / dur;
+        if (e >= 1.0f || m_rapidSwitch || !m_S.shapeFade) {
+            m_fadeImg.reset();
+            m_forceRaster = true;  // one last clean frame without the old picture
+        } else {
+            fadeActive = true;
+            fadeT = Smooth01(0.15f + 0.85f * e);
+        }
+    }
+
+    // ---- canvas padding inputs (also cap how big shake-to-find may grow) ----
+    const float imgRadius = MaxF(img->radius, fadeActive ? m_fadeImg->radius : 0.0f);
+    const int blurPad = (m_S.motionBlur && m_S.motionBlurAmount > 0.001f)
+                            ? (int)ceilf(ClampF(48.0f * m_S.motionBlurAmount, 0.0f, 128.0f))
+                            : 0;
+    const float switchExtra = special
+                                  ? MaxF(0.0f, swInt - 1.0f) * 18.0f + MaxF(0.0f, swFloat - 1.0f) * 10.0f
+                                  : 0.0f;
+    const int switchPad = (int)ceilf(ClampF(switchExtra, 0.0f, 48.0f));
+    float shakeMaxFit = 1.0f;
+    {
+        const float room = (float)(384 - 53 - blurPad - switchPad);
+        const float fit = (room / imgRadius - 0.3f) / 1.25f;
+        shakeMaxFit = ClampF(MinF(m_S.shakeSize, fit), 1.0f, 4.0f);
     }
 
     // Smooth hold blend for grab/resize/crosshair interactions.
@@ -2510,6 +3232,89 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         }
     }
 
+    // ---- press depth: the cursor sinks while a button is held and springs back on release ----
+    {
+        const bool down = m_pollBtnDown[0] || m_pollBtnDown[1];
+        const bool pressKind = kind == CursorKind::Normal || kind == CursorKind::Hand || kind == CursorKind::No;
+        const float target = (down && pressKind) ? 1.0f : 0.0f;
+        const float tau = target > m_press ? 0.040f : 0.085f;
+        m_press += (target - m_press) * (1.0f - expf(-dt / tau));
+        if (target == 0.0f && m_press < 0.003f) m_press = 0.0f;
+        if (target == 1.0f && m_press > 0.997f) m_press = 1.0f;
+    }
+    const float pressGain = ClampF(m_S.pressDepth * live, 0.0f, 2.0f);
+
+    // ---- shake to find: quick back-and-forth wiggles make the cursor swell so it is easy to spot ----
+    if (m_S.shakeToFind) {
+        if (!firstSample) {
+            const bool anyDown = m_pollBtnDown[0] || m_pollBtnDown[1] || m_pollBtnDown[2];
+            if (anyDown) {
+                // Dragging, drawing or selecting: never treat that as a shake.
+                m_turnX = AxisTurn();
+                m_turnY = AxisTurn();
+                m_turnCount = 0;
+                m_shakeOn = false;
+            } else {
+                const float thr = ClampF(img->radius * 1.6f, 60.0f, 140.0f);
+                const bool tx = UpdateTurn(m_turnX, pos.x, thr);
+                const bool ty = UpdateTurn(m_turnY, pos.y, thr);
+                if (tx || ty) {
+                    m_turnTimes[m_turnHead] = nowMs;
+                    m_turnHead = (m_turnHead + 1) % kTurnCap;
+                    if (m_turnCount < kTurnCap) ++m_turnCount;
+                    m_lastTurnMs = nowMs;
+                }
+                int recent = 0;
+                for (int i = 0; i < m_turnCount; ++i) {
+                    if (nowMs - m_turnTimes[i] <= kShakeWindowMs) ++recent;
+                }
+                if (!m_shakeOn && recent >= kShakeTurns) {
+                    m_shakeOn = true;
+                } else if (m_shakeOn && nowMs - m_lastTurnMs > kShakeHoldMs) {
+                    m_shakeOn = false;
+                    m_turnCount = 0;
+                }
+            }
+        }
+    } else {
+        m_shakeOn = false;
+    }
+
+    // ---- jelly stop: an abrupt halt after a fast flick squashes along the travel direction ----
+    {
+        const float spd = Len(m_velF);
+        const float jelly = m_S.stopJelly * live;
+        if (jelly > 0.01f && !firstSample) {
+            if (spd > m_jellyPeak) {
+                m_jellyPeak = spd;
+            } else {
+                m_jellyPeak = MaxF(spd, m_jellyPeak * expf(-dt / 0.12f));
+            }
+            if (spd > 1500.0f && spd > 0.8f * m_jellyPeak) {
+                m_jellyArmed = true;
+                m_jellyDir = m_velF * (1.0f / spd);
+            }
+            if (m_jellyArmed) {
+                if (spd < 0.3f * m_jellyPeak) {
+                    const bool atEdge = m_contact[0] || m_contact[1] || m_contact[2] || m_contact[3];
+                    if (m_jellyPeak > 1100.0f && !atEdge && !m_rapidSwitch && fabsf(m_morphX) < 0.05f &&
+                        nowMs - m_lastJellyMs > 140) {
+                        const float strength = ClampF((m_jellyPeak - 900.0f) / 3400.0f, 0.12f, 1.0f);
+                        m_morphAxis = m_jellyDir;
+                        m_morphV = ClampF(m_morphV - 4.0f * strength * jelly * swSpd, -35.0f, 35.0f);
+                        m_lastJellyMs = nowMs;
+                    }
+                    m_jellyArmed = false;
+                } else if (spd < 250.0f) {
+                    m_jellyArmed = false;
+                }
+            }
+        } else {
+            m_jellyArmed = false;
+            m_jellyPeak = 0.0f;
+        }
+    }
+
     // ---- per-cursor physics tuning ----
     float stiffMult = 1.0f;
     float dampMult = 1.0f;
@@ -2632,6 +3437,10 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const float morphW0 = sqrtf(morphK);
     const float floatW0 = sqrtf(floatK);
     static const int kEdgeDirs[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    const float shakeTargetS = m_shakeOn ? (shakeMaxFit - 1.0f) : 0.0f;
+    const float shakeCeil = shakeMaxFit - 1.0f + 0.35f;
+    const float shakeW0 = sqrtf(kShakeStiffness);
+    const float shakeZeta = m_shakeOn ? 0.42f : 0.70f;  // springy swell, calmer return
 
     while (m_accum >= kFixedStep && steps < 64) {
         const float h = kFixedStep;
@@ -2710,6 +3519,11 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
             m_floatY = ClampF(m_floatY + m_floatV * h, -28.0f, 18.0f);
         }
 
+        // Shake-to-find swell spring
+        const float shA = -kShakeStiffness * (m_shakeS - shakeTargetS) - 2.0f * shakeZeta * shakeW0 * m_shakeV;
+        m_shakeV = ClampF(m_shakeV + shA * h, -40.0f, 40.0f);
+        m_shakeS = ClampF(m_shakeS + m_shakeV * h, -0.35f, shakeCeil);
+
         m_accum -= h;
         ++steps;
     }
@@ -2751,6 +3565,10 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     if (fabsf(m_floatY) < 0.06f && fabsf(m_floatV) < 1.5f) {
         m_floatY = 0.0f;
         m_floatV = 0.0f;
+    }
+    if (!m_shakeOn && fabsf(m_shakeS) < 0.003f && fabsf(m_shakeV) < 0.05f) {
+        m_shakeS = 0.0f;
+        m_shakeV = 0.0f;
     }
 
     // ---- motion blur vector & rotational sweep ----
@@ -2795,7 +3613,8 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const float sp = 1.0f / sqrtf(sa);
     const float cc = ClampF(m_clickX, -0.45f, 0.55f);
     const float wx = ClampF(m_wallX, -0.35f, 0.48f);
-    const float uScale = ClampF(specUniformScale + m_popX, 0.50f, 1.95f);
+    const float pressScale = 1.0f - 0.07f * m_press * pressGain;
+    const float uScale = ClampF(specUniformScale + m_popX, 0.50f, 1.95f) * pressScale * (1.0f + m_shakeS);
     const float morphAlong = ClampF(1.0f + m_morphX, 0.50f, 2.15f);
     const float morphPerp = 1.0f / powf(morphAlong, 0.58f);
     const float specAlong = ClampF(1.0f + m_specStretch, 0.75f, 1.65f);
@@ -2804,6 +3623,17 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     Vec2 visualOffset = {m_bumpPos.x, m_bumpPos.y + m_floatY};
     if (m_shakeAmp > 0.0f) {
         visualOffset.x += sinf(m_shakePhase) * m_shakeAmp;
+    }
+
+    // ---- appear fade-in (layered-window constant alpha) ----
+    BYTE alpha = 255;
+    if (m_appearing) {
+        const float p = (float)(nowMs - m_appearStartMs) / (float)kAppearMs;
+        if (p >= 1.0f) {
+            m_appearing = false;
+        } else {
+            alpha = (BYTE)ClampI((int)(255.0f * (0.45f + 0.55f * Smooth01(p)) + 0.5f), 0, 255);
+        }
     }
 
     const bool waitPulseActive = (special && m_S.busyCursorSpin && kind == CursorKind::Wait && live > 0.01f);
@@ -2815,17 +3645,15 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                         m_morphX != 0.0f || m_morphV != 0.0f ||
                         m_floatY != 0.0f || m_floatV != 0.0f ||
                         m_specStretch != 0.0f || m_shakeAmp != 0.0f ||
-                        fabsf(specUniformScale - 1.0f) > 0.001f || waitPulseActive || blurNeedsUpdate;
+                        fabsf(specUniformScale - 1.0f) > 0.001f || waitPulseActive || blurNeedsUpdate ||
+                        (m_press != 0.0f && m_press != 1.0f) || m_shakeOn || m_shakeS != 0.0f ||
+                        m_shakeV != 0.0f || fadeActive || m_appearing;
 
-    // ---- canvas size (extra room for rebound bumps, stretched cursors, switch pops, and motion blur) ----
-    const int blurPad = (m_S.motionBlur && m_S.motionBlurAmount > 0.001f)
-                            ? (int)ceilf(ClampF(48.0f * m_S.motionBlurAmount, 0.0f, 128.0f))
-                            : 0;
-    const float switchExtra = special
-                                  ? MaxF(0.0f, swInt - 1.0f) * 18.0f + MaxF(0.0f, swFloat - 1.0f) * 10.0f
-                                  : 0.0f;
-    const int switchPad = (int)ceilf(ClampF(switchExtra, 0.0f, 48.0f));
-    int half = ((int)ceilf(img->radius * 2.2f) + 38 + blurPad + switchPad + 15) / 16 * 16;
+    // ---- canvas size (extra room for rebound bumps, stretched cursors, switch pops, motion blur and the
+    //      shake-to-find swell; the big envelope is used only while shaking so normal frames stay cheap) ----
+    const bool bigEnv = m_shakeOn || fabsf(m_shakeS) > 0.01f || fabsf(m_shakeV) > 0.1f;
+    const float envMul = bigEnv ? MaxF(2.2f, shakeMaxFit * 1.25f + 0.3f) : 2.2f;
+    int half = ((int)ceilf(imgRadius * envMul) + 38 + blurPad + switchPad + 15) / 16 * 16;
     half = ClampI(half, 112, 384);
     const int canvas = half * 2;
     if (!EnsureCanvas(canvas)) {
@@ -2838,9 +3666,10 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                                 : 0;
     const bool frameChanged = frameIdx != m_lastFrameIdx;
     const bool posChanged = ix != m_lastIx || iy != m_lastIy;
+    if (posChanged) m_lastMoveMs = nowMs;
 
     const bool needRaster = m_forceRaster || moving || frameChanged;
-    bool needPresent = needRaster || posChanged || !m_visible;
+    bool needPresent = needRaster || posChanged || !m_visible || alpha != m_lastAlpha;
 
     if (needRaster) {
         const float c = cosf(m_theta), s = sinf(m_theta);
@@ -2855,6 +3684,9 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
 
         size_t visiblePx = Rasterize(*img, img->frames[frameIdx], A, visualOffset,
                                      blurVec, blurDTheta, blurActive);
+        if (fadeActive && m_fadeImg && visiblePx >= 2) {
+            BlendFade(*m_fadeImg, m_fadeImg->frames[m_fadeFrame], A, visualOffset, fadeT);
+        }
         if (visiblePx < 2) {
             ResetDynamics();
             blurActive = false;
@@ -2868,7 +3700,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
             m_logRaster = false;
             DIAG(L"Overlay active: canvas=%d visiblePx=%d image=%dx%d hot=%d,%d band=%lu direct=%d",
                  m_canvasSize, (int)visiblePx, img->w, img->h, (int)img->hx, (int)img->hy,
-                 m_windowBand, img->direct ? 1 : 0);
+                 (m_target == m_band) ? 1UL : 0UL, img->direct ? 1 : 0);
         }
     }
 
@@ -2878,17 +3710,24 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     }
 
     if (!m_visible) {
-        SetWindowPos(m_hwnd, HWND_TOPMOST, ix - half, iy - half, m_canvasSize, m_canvasSize,
-                     SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+        ShowTarget();
         m_visible = true;
         m_tTop = nowMs;
         needPresent = true;
     }
 
     if (needPresent) {
-        if (!PresentOverlay(ix, iy)) {
+        if (!PresentOverlay(ix, iy, alpha)) {
             const DWORD err = GetLastError();
             DIAG(L"UpdateLayeredWindow failed, error %lu", err);
+            if (m_band && m_target == m_band && m_presentFails >= 2) {
+                // explorer's window cannot be drawn into: use our own window instead.
+                m_bandFailed = m_band;
+                m_bandFailedMs = GetTickCount64();
+                ResolveTarget();
+                m_presentFails = 0;
+                return;
+            }
             if (++m_presentFails >= 8) {
                 DestroyCanvas();
                 EnterCooldown(nowMs, 1000, false, L"UpdateLayeredWindow failed repeatedly");
@@ -2896,16 +3735,24 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
             return;
         }
         m_presentFails = 0;
+        m_lastAlpha = alpha;
         m_lastIx = ix;
         m_lastIy = iy;
         m_lastFrameIdx = frameIdx;
     }
 
-    if (!m_nativeHidden && IsWindowVisible(m_hwnd) && m_lastVisiblePx >= 2) {
+    if (!m_nativeHidden && IsWindowVisible(m_target) && m_lastVisiblePx >= 2) {
         if (!SetNativeHidden(true)) {
             EnterCooldown(nowMs, 1500, true, L"MagShowSystemCursor(FALSE) failed");
         }
     }
+
+    // Low-power idle: nothing is moving, animating, pending or held, so let the render loop sleep until
+    // the input thread wakes it (or the idle poll period elapses to catch cursor shape changes).
+    m_idleHint = m_S.idleSaver && m_visible && !moving && !posChanged && !frameChanged && !pending &&
+                 !m_appearing && !fadeActive && alpha == 255 &&
+                 !m_occluded && m_graceStartMs == 0 && m_cooldownUntilMs == 0 &&
+                 img->frames.size() <= 1 && nowMs - m_lastMoveMs >= kIdleAfterMs;
 }
 
 // ---- main loop --------------------------------------------------------------------
@@ -2931,8 +3778,14 @@ void Engine::Run() {
         SyncSettings();
         Periodic(ms);
         Frame(dt, ms);
-        WaitNextFrame();
+        if (m_idleHint) {
+            WaitForWork(kIdleWaitMs, true);
+        } else {
+            g_renderIdle.store(false, std::memory_order_relaxed);
+            WaitNextFrame();
+        }
     }
+    g_renderIdle.store(false, std::memory_order_relaxed);
 }
 
 void Engine::Shutdown() {
@@ -2961,11 +3814,10 @@ void Engine::Shutdown() {
         CloseHandle(m_timer);
         m_timer = nullptr;
     }
-    if (m_timePeriodSet) {
-        timeEndPeriod(1);
-        m_timePeriodSet = false;
-    }
     m_cache.clear();
+    m_byContent.clear();
+    m_curImg.reset();
+    m_fadeImg.reset();
 }
 
 // ---------------------------------------------------------------------------
@@ -2975,14 +3827,7 @@ void Engine::Shutdown() {
 static DWORD WINAPI InputThreadProc(LPVOID) {
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
 
-    HMODULE selfMod = nullptr;
-    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           reinterpret_cast<LPCWSTR>(&InputWndProc), &selfMod)) {
-        g_inputHinst = selfMod;
-    } else {
-        g_inputHinst = GetModuleHandleW(nullptr);
-    }
+    g_inputHinst = (HINSTANCE)&__ImageBase;
 
     for (int i = 0; i < kSeenCap; ++i) {
         g_seenHook[i].valid = false;
@@ -3007,13 +3852,16 @@ static DWORD WINAPI InputThreadProc(LPVOID) {
         inHwnd = CreateWindowExW(0, inCls, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, g_inputHinst, nullptr);
     }
 
+    // Message-only windows get no WM_POWERBROADCAST broadcasts; ask for suspend/resume explicitly.
+    HPOWERNOTIFY powerNotify = inHwnd ? RegisterSuspendResumeNotification(inHwnd, DEVICE_NOTIFY_WINDOW_HANDLE) : nullptr;
+
     bool rawOk = false;
     if (inHwnd) {
         rawOk = RegisterRawMouseInput(inHwnd);
         SetTimer(inHwnd, 1, 5000, nullptr);
     }
 
-    HMODULE wtsMod = LoadLibraryW(L"wtsapi32.dll");
+    HMODULE wtsMod = LoadLibraryExW(L"wtsapi32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     PFN_WTSRegisterSessionNotification wtsReg = nullptr;
     PFN_WTSUnRegisterSessionNotification wtsUnreg = nullptr;
     bool wtsRegistered = false;
@@ -3044,6 +3892,8 @@ static DWORD WINAPI InputThreadProc(LPVOID) {
         UnhookWindowsHookEx(g_mouseHook);
         g_mouseHook = nullptr;
     }
+    if (rawOk) UnregisterRawMouseInput();
+    if (powerNotify) UnregisterSuspendResumeNotification(powerNotify);
     if (inHwnd) {
         KillTimer(inHwnd, 1);
         if (wtsRegistered && wtsUnreg) wtsUnreg(inHwnd);
@@ -3054,12 +3904,20 @@ static DWORD WINAPI InputThreadProc(LPVOID) {
     return 0;
 }
 
+// If this process dies with an unhandled exception while the native pointer is hidden, show it again.
+// (A kill from Task Manager cannot be caught; the next start of the mod restores the pointer instead.)
+static LPTOP_LEVEL_EXCEPTION_FILTER g_prevFilter = nullptr;
+
+static LONG WINAPI CrashFilter(EXCEPTION_POINTERS* e) {
+    if (auto show = g_magShowFn.load()) show(TRUE);
+    return g_prevFilter ? g_prevFilter(e) : EXCEPTION_CONTINUE_SEARCH;
+}
+
 struct EngineGuard {
     Engine* e;
     ~EngineGuard() {
         if (e) {
             e->Shutdown();
-            g_engine.store(nullptr);
             delete e;
         }
     }
@@ -3073,22 +3931,6 @@ static DWORD WINAPI RenderThreadProc(LPVOID) {
     }
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
 
-    HWND shell = GetShellWindow();
-    if (shell) {
-        DWORD pid = 0;
-        GetWindowThreadProcessId(shell, &pid);
-        if (pid != GetCurrentProcessId()) {
-            Wh_Log(L"Not the shell explorer.exe process; idle.");
-            return 0;
-        }
-    }
-    HANDLE mutex = CreateMutexW(nullptr, FALSE, L"Local\\WindhawkPhysicsCursorSingleInstance");
-    if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
-        Wh_Log(L"Another Physics Cursor instance is already running; idle.");
-        CloseHandle(mutex);
-        return 0;
-    }
-
     g_inputReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_inputThread = CreateThread(nullptr, 0, InputThreadProc, nullptr, 0, &g_inputThreadId);
     if (g_inputThread && g_inputReady) WaitForSingleObject(g_inputReady, 3000);
@@ -3096,7 +3938,6 @@ static DWORD WINAPI RenderThreadProc(LPVOID) {
     {
         Engine* engine = new Engine();
         EngineGuard guard = {engine};
-        g_engine.store(engine);
         if (engine->Init()) {
             Wh_Log(L"Physics Cursor running.");
             engine->Run();
@@ -3106,8 +3947,14 @@ static DWORD WINAPI RenderThreadProc(LPVOID) {
     }
 
     if (g_inputThread) {
-        PostThreadMessageW(g_inputThreadId, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_inputThread, 3000);
+        // Retry: the input thread's message queue may not exist yet. It never sends messages to this
+        // thread, so waiting for it without a timeout cannot deadlock, and it must be gone before the
+        // mod's code is unmapped.
+        while (WaitForSingleObject(g_inputThread, 0) == WAIT_TIMEOUT &&
+               !PostThreadMessageW(g_inputThreadId, WM_QUIT, 0, 0)) {
+            Sleep(50);
+        }
+        WaitForSingleObject(g_inputThread, INFINITE);
         CloseHandle(g_inputThread);
         g_inputThread = nullptr;
     }
@@ -3115,18 +3962,18 @@ static DWORD WINAPI RenderThreadProc(LPVOID) {
         CloseHandle(g_inputReady);
         g_inputReady = nullptr;
     }
-    if (mutex) CloseHandle(mutex);
     return 0;
 }
 
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// Windhawk entry points
+// Tool-mod body (runs in the dedicated windhawk.exe process)
 // ---------------------------------------------------------------------------
 
-BOOL Wh_ModInit() {
+static BOOL WhTool_ModInit() {
     Wh_Log(L"Init");
+    g_prevFilter = SetUnhandledExceptionFilter(CrashFilter);
     InitializeCriticalSection(&g_settingsCs);
     g_settingsCsReady = true;
     {
@@ -3140,17 +3987,22 @@ BOOL Wh_ModInit() {
 
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_stopEvent) return FALSE;
+    g_wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);  // optional: without it idle mode just uses the timeout
 
     g_renderThread = CreateThread(nullptr, 0, RenderThreadProc, nullptr, 0, nullptr);
     if (!g_renderThread) {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
+        if (g_wakeEvent) {
+            CloseHandle(g_wakeEvent);
+            g_wakeEvent = nullptr;
+        }
         return FALSE;
     }
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
+static void WhTool_ModSettingsChanged() {
     if (!g_settingsCsReady) return;
     Settings s;
     LoadSettings(s);
@@ -3160,27 +4012,318 @@ void Wh_ModSettingsChanged() {
     g_settingsVer.fetch_add(1, std::memory_order_release);
 }
 
-void Wh_ModUninit() {
+static void WhTool_ModUninit() {
     Wh_Log(L"Uninit");
+    // Wait for the render thread without a timeout: returning while it still runs would let Windhawk unmap
+    // this code under it. The render thread never sends messages to this thread, so this cannot deadlock.
     if (g_stopEvent) SetEvent(g_stopEvent);
-
-    bool threadStopped = true;
     if (g_renderThread) {
-        if (WaitForSingleObject(g_renderThread, 8000) == WAIT_TIMEOUT) {
-            threadStopped = false;
-            Wh_Log(L"Render thread did not stop in time; forcing native cursor back.");
-            Engine* e = g_engine.load();
-            if (e) e->EmergencyRestore();
-        }
+        WaitForSingleObject(g_renderThread, INFINITE);
         CloseHandle(g_renderThread);
         g_renderThread = nullptr;
     }
-    if (g_stopEvent && threadStopped) {
+    if (g_stopEvent) {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
     }
-    if (g_settingsCsReady && threadStopped) {
+    if (g_wakeEvent) {
+        CloseHandle(g_wakeEvent);
+        g_wakeEvent = nullptr;
+    }
+    if (g_settingsCsReady) {
         DeleteCriticalSection(&g_settingsCs);
         g_settingsCsReady = false;
     }
+    SetUnhandledExceptionFilter(g_prevFilter);
+}
+
+// ---------------------------------------------------------------------------
+// explorer.exe: a window above the Start menu
+// ---------------------------------------------------------------------------
+// Windows lets only some of its own processes put a window above the Start menu, Search and the notification
+// center, and explorer.exe is one of them. In explorer.exe the mod only creates that window (in the UIAccess
+// band, or the system tools band) and runs its message loop. The mod's own process finds it and draws into it
+// with UpdateLayeredWindow. Nothing else runs in explorer.exe: no hooks, no raw input, no timers.
+
+static HANDLE g_bandThread;
+static DWORD g_bandThreadId;
+
+static DWORD WINAPI BandThread(void*) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);  // the tool process draws in pixels
+    HINSTANCE inst = (HINSTANCE)&__ImageBase;
+    WNDCLASSW wc = {};
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = inst;
+    wc.lpszClassName = BAND_CLASS;
+    RegisterClassW(&wc);
+
+    using CreateWindowInBand_t = HWND(WINAPI*)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND, HMENU,
+                                               HINSTANCE, LPVOID, DWORD);
+    auto createInBand = (CreateWindowInBand_t)GetProcAddress(GetModuleHandleW(L"user32.dll"), "CreateWindowInBand");
+    HWND w = nullptr;
+    static const DWORD bands[] = {2, 16};  // ZBID_UIACCESS, ZBID_SYSTEM_TOOLS
+    for (DWORD band : bands) {
+        if (!createInBand) break;
+        w = createInBand(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
+                         BAND_CLASS, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, inst, nullptr, band);
+        Wh_Log(L"CreateWindowInBand(%lu): %p (%lu)", band, w, w ? 0 : GetLastError());
+        if (w) break;
+    }
+
+    // The tool process tells this window which process it is; when that process ends, however it ends,
+    // the window hides.
+    HANDLE watched = nullptr;
+    for (bool quit = !w; !quit;) {
+        if (MsgWaitForMultipleObjects(watched ? 1 : 0, watched ? &watched : nullptr, FALSE, INFINITE, QS_ALLINPUT) ==
+                WAIT_OBJECT_0 &&
+            watched) {
+            ShowWindow(w, SW_HIDE);
+            CloseHandle(watched);
+            watched = nullptr;
+            continue;
+        }
+        MSG m;
+        while (!quit && PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+            if (m.message == WM_QUIT) {
+                quit = true;
+            } else if (m.message == WM_APP_WATCH && m.hwnd == w) {
+                // only a process that owns the mod's own overlay window
+                DWORD pid = (DWORD)m.wParam, owner;
+                for (HWND t = FindWindowExW(nullptr, nullptr, OVERLAY_CLASS, nullptr); t;
+                     t = FindWindowExW(nullptr, t, OVERLAY_CLASS, nullptr)) {
+                    if (!GetWindowThreadProcessId(t, &owner) || owner != pid) continue;
+                    if (HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, pid)) {
+                        if (watched) CloseHandle(watched);
+                        watched = h;
+                    }
+                    break;
+                }
+            } else {
+                DispatchMessageW(&m);
+            }
+        }
+    }
+    if (watched) CloseHandle(watched);
+    if (w) DestroyWindow(w);
+    UnregisterClassW(BAND_CLASS, inst);
+    return 0;
+}
+
+// Only the shell's explorer.exe makes the window: not folder windows in processes of their own, and not the
+// brief ones that hand a path to the shell. Once the desktop exists, its owner is the shell; while explorer is
+// starting there is none yet, and the command line tells.
+static bool IsShellExplorer() {
+    if (HWND shell = GetShellWindow()) {
+        DWORD owner = 0;
+        GetWindowThreadProcessId(shell, &owner);
+        return owner == GetCurrentProcessId();
+    }
+    WCHAR cmd[1024];
+    wcsncpy_s(cmd, GetCommandLineW(), _TRUNCATE);
+    _wcslwr_s(cmd);
+    return !wcsstr(cmd, L"/factory") && !wcsstr(cmd, L"/separate") && !wcsstr(cmd, L"-embedding");
+}
+
+static void StopBandThread() {
+    if (!g_bandThread) return;
+    do PostThreadMessageW(g_bandThreadId, WM_QUIT, 0, 0);  // again while its message queue may not exist yet
+    while (WaitForSingleObject(g_bandThread, 50) == WAIT_TIMEOUT);
+    CloseHandle(g_bandThread);
+    g_bandThread = nullptr;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process. explorer.exe is
+// only used to host the overlay window (see above).
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+bool g_isExplorer;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    WCHAR exe[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, ARRAYSIZE(exe));
+    const WCHAR* name = wcsrchr(exe, L'\\');
+    if (name && !_wcsicmp(name + 1, L"explorer.exe")) {
+        if (!IsShellExplorer()) return FALSE;
+        g_isExplorer = true;
+        g_bandThread = CreateThread(nullptr, 0, BandThread, nullptr, 0, &g_bandThreadId);
+        return g_bandThread != nullptr;
+    }
+
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher || g_isExplorer) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isExplorer) {
+        StopBandThread();
+        return;
+    }
+
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
